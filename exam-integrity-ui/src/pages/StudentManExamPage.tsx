@@ -9,17 +9,12 @@ import {
   Divider,
   cn,
   ExamIntegrityStudentExamTemplate as StudentManExamLayout,
-  ExamIntegrityStudentExamFooterTemplate as StudentManExamFooter,
   ExamIntegrityStudentExamHeader as StudentManExamHeader,
   ExamIntegrityStudentExamNavigationBar as StudentManExamNavigationBar,
   ExamIntegrityStudentSubmitModal as StudentManSubmitModal,
   ExamIntegrityStudentFlaggedSidebar as StudentManFlaggedSidebar,
-  ExamIntegrityStudentProTips as StudentManProTips,
   ExamIntegrityQuestionPanel as StudentManQuestionPanel,
   ExamIntegrityStudentQuestTrail,
-  ExamIntegrityStudentElementaryBanner,
-  ExamIntegrityStudentElementarySidebar,
-  ExamIntegrityStudentElementaryReassurance,
   type QuestionOption,
   Skeleton,
 } from '@hvantran/ui-component-library';
@@ -28,83 +23,7 @@ import { useExam } from '../hooks/useExams';
 import { useWebSocketTimer } from '../hooks/useWebSocketTimer';
 import { useProctor } from '../hooks/useProctor';
 import { useExamLayoutTheme } from '../hooks/useGradeTheme';
-import { useEquippedCompanion } from '../hooks/useEquippedCompanion';
 import type { AnswerPart } from '../types/exam.types';
-
-type ExamUiVariant = 'elementary' | 'middle' | 'high';
-
-const extractGradeNumber = (gradeTag?: string): number | null => {
-  if (!gradeTag) {
-    return null;
-  }
-
-  const match = gradeTag.match(/(?:grade|lop|lớp)\s*(\d+)/iu);
-  if (!match) {
-    return null;
-  }
-
-  const parsed = Number(match[1]);
-  return Number.isFinite(parsed) ? parsed : null;
-};
-
-const resolveExamUiVariant = (gradeTag?: string): ExamUiVariant => {
-  const grade = extractGradeNumber(gradeTag);
-  if (grade !== null && grade <= 5) {
-    return 'elementary';
-  }
-  if (grade !== null && grade <= 9) {
-    return 'middle';
-  }
-  return 'high';
-};
-
-const EXAM_UI_THEME: Record<
-  ExamUiVariant,
-  {
-    brandName: string;
-    headerClass: string;
-    pageAccentClass: string;
-    sidebarClass: string;
-    proTips: string[];
-  }
-> = {
-  elementary: {
-    brandName: 'ExamIntegrity Junior',
-    headerClass: 'bg-gradient-to-r from-sky-50 via-white to-cyan-50',
-    pageAccentClass:
-      'bg-[radial-gradient(circle_at_top_left,_rgba(56,189,248,0.16),_transparent_40%),radial-gradient(circle_at_top_right,_rgba(20,184,166,0.14),_transparent_44%)]',
-    sidebarClass: 'border-cyan-200 bg-cyan-50/40',
-    proTips: [
-      'Đọc kỹ đề và gạch dưới từ khóa trước khi trả lời.',
-      'Nếu chưa chắc, đánh dấu lại để quay lại sau.',
-      'Kiểm tra phép tính một lần nữa trước khi sang câu mới.',
-    ],
-  },
-  middle: {
-    brandName: 'ExamIntegrity Plus',
-    headerClass: 'bg-gradient-to-r from-emerald-50 via-white to-lime-50',
-    pageAccentClass:
-      'bg-[radial-gradient(circle_at_top_left,_rgba(16,185,129,0.16),_transparent_42%),radial-gradient(circle_at_top_right,_rgba(132,204,22,0.14),_transparent_45%)]',
-    sidebarClass: 'border-emerald-200 bg-emerald-50/35',
-    proTips: [
-      'Phân bổ thời gian theo nhóm câu dễ, trung bình, khó.',
-      'Giữ nhịp làm bài ổn định, tránh dừng quá lâu ở một câu.',
-      'Ưu tiên hoàn thành câu chắc chắn trước khi rà soát lại.',
-    ],
-  },
-  high: {
-    brandName: 'ExamIntegrity',
-    headerClass: 'bg-gradient-to-r from-indigo-50 via-white to-blue-50',
-    pageAccentClass:
-      'bg-[radial-gradient(circle_at_top_left,_rgba(79,70,229,0.14),_transparent_45%),radial-gradient(circle_at_top_right,_rgba(37,99,235,0.14),_transparent_45%)]',
-    sidebarClass: 'border-indigo-200 bg-indigo-50/30',
-    proTips: [
-      'Giữ tốc độ làm bài đều, ưu tiên điểm chắc trước.',
-      'Đánh dấu câu cần suy luận sâu để xử lý ở lượt rà soát.',
-      'Rà soát các câu gần tương đồng để tránh sai sót bất cẩn.',
-    ],
-  },
-};
 
 const extractFinalComplexResult = (raw: string): string => {
   const equalsLines = raw
@@ -185,33 +104,6 @@ const ExamPage: React.FC = () => {
   const answeredCount = Object.values(answeredMap).filter(Boolean).length;
   const gradeLevelTag = exam?.tags?.find((tag) => /(?:grade|lop|lớp)\s*\d+/iu.test(tag));
   const examLayoutTheme = useExamLayoutTheme(exam?.tags);
-  const examVariant = examLayoutTheme.tier;
-  const { companion } = useEquippedCompanion();
-
-  const effectiveMascotEmoji = companion?.avatarEmoji || examLayoutTheme.mascotEmoji;
-  const effectiveMascotName = companion
-    ? companion.type === 'pet' && companion.level
-      ? `${companion.name} (Lv. ${companion.level})`
-      : companion.name
-    : examLayoutTheme.mascotName;
-  const effectiveMascotTip = companion
-    ? `Your loyal companion ${companion.name} is right by your side! Stay calm, read each question carefully, and do your best! ⭐`
-    : examLayoutTheme.mascotTip;
-  const proTipsWithCompanion = companion
-    ? [`${companion.avatarEmoji} ${companion.name}: Take your time and double check flagged questions!`, ...(EXAM_UI_THEME[examVariant]?.proTips ?? [])]
-    : EXAM_UI_THEME[examVariant].proTips;
-
-  const examTheme = {
-    brandName: examLayoutTheme.brandTitle,
-    headerClass: examLayoutTheme.headerClass,
-    pageAccentClass: examLayoutTheme.isElementary
-      ? 'bg-gradient-to-b from-amber-50/50 via-sky-50/30 to-white min-h-screen'
-      : EXAM_UI_THEME[examVariant].pageAccentClass,
-    sidebarClass: examLayoutTheme.isElementary
-      ? 'border-2 border-amber-200 bg-amber-50/40 rounded-2xl'
-      : EXAM_UI_THEME[examVariant].sidebarClass,
-    proTips: proTipsWithCompanion,
-  };
 
   useEffect(() => {
     if (session?.status === 'FORCE_SUBMITTED') {
@@ -276,44 +168,14 @@ const ExamPage: React.FC = () => {
   return (
     <>
       <StudentManExamLayout
-      className={cn(companion?.backgroundUrl && 'companion-whole-page-bg relative')}
-      pageAccentClass={companion?.backgroundUrl ? 'bg-transparent' : examTheme.pageAccentClass}
-      headerClass={examTheme.headerClass}
+      headerClass={examLayoutTheme.headerClass}
       headerSlot={
         <StudentManExamHeader
-          brandName={examTheme.brandName}
+          brandName={examLayoutTheme.brandTitle}
           remainingSeconds={displayRemaining ?? 0}
           currentQuestion={flaggedQuestionNumber}
           totalQuestions={totalQuestions}
         />
-      }
-      bannerSlot={
-        examLayoutTheme.isElementary ? (
-          <ExamIntegrityStudentElementaryBanner
-            mascotEmoji={effectiveMascotEmoji}
-            mascotIconUrl={companion?.iconUrl}
-            subjectTitle={examLayoutTheme.subjectTitle}
-          />
-        ) : undefined
-      }
-      questTrailSlot={
-        examLayoutTheme.isElementary && totalQuestions > 0 ? (
-          <ExamIntegrityStudentQuestTrail
-            totalQuestions={totalQuestions}
-            currentQuestion={flaggedQuestionNumber}
-            answeredCount={answeredCount}
-            answeredMap={answeredMap}
-            flaggedMap={flaggedMap}
-            onSelectQuestion={(qNum) => {
-              if (inReviewFlagged) {
-                const fIdx = flaggedNumbers.indexOf(qNum);
-                if (fIdx !== -1) setFlaggedReviewIndex(fIdx);
-              } else {
-                setCurrentQuestion(qNum);
-              }
-            }}
-          />
-        ) : undefined
       }
       contentSlot={
         <>
@@ -324,7 +186,6 @@ const ExamPage: React.FC = () => {
                 ? 'rounded-3xl border-2 border-amber-200/90 bg-white/95 dark:bg-gray-800/95 shadow-[0_4px_0_#cbd5e1]'
                 : 'rounded-2xl border border-gray-200 bg-white dark:bg-gray-800 shadow-sm',
             )}
-            style={companion?.element ? { borderColor: 'var(--companion-accent)' } : undefined}
           >
             {questionLoading ? (
               <StudentManQuestionPanel
@@ -444,36 +305,31 @@ const ExamPage: React.FC = () => {
               }
             />
           </Card>
-
-          {examLayoutTheme.isElementary && <ExamIntegrityStudentElementaryReassurance />}
         </>
       }
       sidebarSlot={
-        examLayoutTheme.isElementary ? (
-          <ExamIntegrityStudentElementarySidebar
-            mascotEmoji={effectiveMascotEmoji}
-            mascotName={effectiveMascotName}
-            mascotTip={effectiveMascotTip}
-            mascotIconUrl={companion?.iconUrl}
-            backgroundImageUrl={companion?.backgroundUrl}
-            flaggedNumbers={flaggedNumbers}
-            onJumpToQuestion={(qNum: number) => {
-              if (inReviewFlagged) {
-                const idx = flaggedNumbers.indexOf(qNum);
-                if (idx !== -1) setFlaggedReviewIndex(idx);
-              } else {
-                setCurrentQuestion(qNum);
-              }
-            }}
-          />
-        ) : (
-          <>
-            <StudentManProTips tips={examTheme.proTips} variant={examVariant} />
+        <>
+            {examLayoutTheme.isElementary && totalQuestions > 0 && (
+              <ExamIntegrityStudentQuestTrail
+                totalQuestions={totalQuestions}
+                currentQuestion={flaggedQuestionNumber}
+                answeredCount={answeredCount}
+                answeredMap={answeredMap}
+                flaggedMap={flaggedMap}
+                onSelectQuestion={(qNum) => {
+                  if (inReviewFlagged) {
+                    const fIdx = flaggedNumbers.indexOf(qNum);
+                    if (fIdx !== -1) setFlaggedReviewIndex(fIdx);
+                  } else {
+                    setCurrentQuestion(qNum);
+                  }
+                }}
+              />
+            )}
             <StudentManFlaggedSidebar
               flaggedMap={flaggedMap}
               totalQuestions={totalQuestions}
               currentQuestion={flaggedQuestionNumber}
-              className={examTheme.sidebarClass}
               onJumpTo={(q) => {
                 if (inReviewFlagged) {
                   const idx = flaggedNumbers.indexOf(q);
@@ -483,10 +339,8 @@ const ExamPage: React.FC = () => {
                 }
               }}
             />
-          </>
-        )
+        </>
       }
-      footerSlot={<StudentManExamFooter />}
     />
     <StudentManSubmitModal
       open={showSubmitModal}
