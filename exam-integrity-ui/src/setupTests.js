@@ -1,5 +1,8 @@
 import '@testing-library/jest-dom';
 
+window.CSS = window.CSS || {};
+window.CSS.supports = window.CSS.supports || (() => false);
+
 window.matchMedia =
   window.matchMedia ||
   function (query) {
