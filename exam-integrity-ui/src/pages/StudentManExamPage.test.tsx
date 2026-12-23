@@ -4,14 +4,6 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import StudentManExamPage from './StudentManExamPage';
 
-jest.mock('@hvantran/ui-component-library', () => {
-  Object.defineProperty(globalThis, 'CSS', {
-    configurable: true,
-    value: { supports: () => false },
-  });
-  return jest.requireActual('@hvantran/ui-component-library');
-});
-
 jest.mock('react-router-dom', () => ({
   ...jest.requireActual('react-router-dom'),
   useNavigate: () => jest.fn(),
