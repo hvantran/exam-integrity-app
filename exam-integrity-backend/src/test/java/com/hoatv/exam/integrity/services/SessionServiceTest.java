@@ -2,6 +2,8 @@ package com.hoatv.exam.integrity.services;
 
 import com.hoatv.exam.integrity.domain.Exam;
 import com.hoatv.exam.integrity.domain.ExamSession;
+import com.hoatv.exam.integrity.domain.MatchingQuestion;
+import com.hoatv.exam.integrity.domain.Question;
 import com.hoatv.exam.integrity.dtos.SessionDTO;
 import com.hoatv.exam.integrity.repositories.ExamRepository;
 import com.hoatv.exam.integrity.repositories.SessionRepository;
@@ -19,6 +21,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.hoatv.fwk.common.exceptions.DuplicateResourceException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Optional;
 
@@ -50,6 +53,34 @@ class SessionServiceTest {
     @AfterEach
     void tearDown() {
         UserContext.clear();
+    }
+
+    @Test
+    void studentQuestionContainsMatchingPartsWithoutCorrectLinks() {
+        MatchingQuestion matching = new MatchingQuestion(
+            List.of(new MatchingQuestion.Part("l1", "Cat", null)),
+            List.of(new MatchingQuestion.Part("r1", "Animal", "data:image/png;base64,aGVsbG8=")),
+            List.of(new MatchingQuestion.Link("l1", "r1")));
+        Question question = new Question();
+        question.setId("question-1");
+        question.setQuestionNumber(1);
+        question.setContent("Match");
+        question.setType(Question.QuestionType.MATCHING_1);
+        question.setMatching(matching);
+        Exam exam = new Exam();
+        exam.setQuestions(List.of(question));
+        ExamSession session = new ExamSession();
+        session.setExamId("exam-1");
+        session.setStatus(ExamSession.SessionStatus.ACTIVE);
+        when(sessionRepository.findById("session-1")).thenReturn(Optional.of(session));
+        when(examRepository.findById("exam-1")).thenReturn(Optional.of(exam));
+
+        var result = new ObjectMapper().valueToTree(sessionService.getQuestion("session-1", 1));
+
+        assertThat(result.path("matching").path("leftParts").path(0).path("text").asText()).isEqualTo("Cat");
+        assertThat(result.path("matching").path("rightParts").path(0).path("imageData").asText())
+            .isEqualTo("data:image/png;base64,aGVsbG8=");
+        assertThat(result.path("matching").has("correctLinks")).isFalse();
     }
 
     @Test

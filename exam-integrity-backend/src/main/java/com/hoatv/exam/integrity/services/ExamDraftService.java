@@ -144,6 +144,7 @@ public class ExamDraftService {
         requireEditable(draft);
 
         DraftQuestion q = findQuestionOrThrow(draft, questionId);
+        rejectMatchingDraftCommand(cmd);
         if (cmd.content() != null)
             q.setContent(cmd.content());
         if (cmd.type() != null)
@@ -181,6 +182,7 @@ public class ExamDraftService {
     public DraftQuestionDTO addQuestion(String draftId, DraftQuestionEditCommand cmd, Integer position) {
         ExamDraft draft = findDraftOrThrow(draftId);
         requireEditable(draft);
+        rejectMatchingDraftCommand(cmd);
 
         DraftQuestion q = new DraftQuestion();
         q.setId(UUID.randomUUID().toString());
@@ -210,6 +212,13 @@ public class ExamDraftService {
         return toDraftQuestionDTO(q);
     }
 
+    private void rejectMatchingDraftCommand(DraftQuestionEditCommand cmd) {
+        if (cmd.matching() != null || (cmd.type() != null
+            && cmd.type().trim().toUpperCase(java.util.Locale.ROOT).startsWith("MATCHING"))) {
+            throw new InvalidArgumentException("Matching questions are not supported in exam drafts");
+        }
+    }
+
     // ── BE-07: Publish draft ──────────────────────────────────────────────────
 
     public ExamDTO publishDraft(String draftId, ExamDraftPublishCommand cmd) {
@@ -225,6 +234,9 @@ public class ExamDraftService {
             .toList();
         if (approved.isEmpty()) {
             throw new InvalidArgumentException("No questions to publish");
+        }
+        if (approved.stream().anyMatch(q -> q.getType() != null && q.getType().isMatching())) {
+            throw new InvalidArgumentException("Matching questions are not supported in exams");
         }
 
         // Build Exam
@@ -500,7 +512,8 @@ public class ExamDraftService {
                 q.getParserConfidence(),
                 q.getPageNumber(),
                 q.getParserWarnings(),
-                q.getReviewStatus() != null ? q.getReviewStatus().name() : "PENDING");
+                q.getReviewStatus() != null ? q.getReviewStatus().name() : "PENDING",
+                null);
     }
 
     private Rubric toRubricDomain(RubricDTO dto) {

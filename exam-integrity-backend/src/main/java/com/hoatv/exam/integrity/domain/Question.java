@@ -48,6 +48,8 @@ public class Question {
     /** Base64-encoded image data (Data URI) for question image, optional. */
     private String imageData;
 
+    private MatchingQuestion matching;
+
     /**
      * Reference to the source QuestionBankItem id this question was created from.
      * Null for questions ingested directly from PDFs (not from bank).
@@ -60,7 +62,18 @@ public class Question {
         /** Short written answer (1-3 sentences). */
         ESSAY_SHORT,
         /** Long-form calculation or multi-step problem. */
-        ESSAY_LONG
+        ESSAY_LONG,
+        MATCHING_1,
+        MATCHING_2,
+        MATCHING_3,
+        MATCHING_4;
+
+        public boolean isMatching() {
+            return switch (this) {
+                case MATCHING_1, MATCHING_2, MATCHING_3, MATCHING_4 -> true;
+                default -> false;
+            };
+        }
     }
 
     // ----- Getters & Setters -----
@@ -94,6 +107,9 @@ public class Question {
 
     public String getImageData() { return imageData; }
     public void setImageData(String imageData) { this.imageData = imageData; }
+
+    public MatchingQuestion getMatching() { return matching; }
+    public void setMatching(MatchingQuestion matching) { this.matching = matching; }
 
     public String getBankItemId() { return bankItemId; }
     public void setBankItemId(String bankItemId) { this.bankItemId = bankItemId; }

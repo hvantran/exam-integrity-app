@@ -4,6 +4,7 @@ import com.hoatv.exam.integrity.domain.Exam;
 import com.hoatv.exam.integrity.domain.ExamSession;
 import com.hoatv.exam.integrity.domain.Question;
 import com.hoatv.exam.integrity.dtos.AnswerPartDTO;
+import com.hoatv.exam.integrity.dtos.MatchingPartsDTO;
 import com.hoatv.exam.integrity.dtos.QuestionSummaryDTO;
 import com.hoatv.exam.integrity.dtos.SessionDTO;
 import com.hoatv.exam.integrity.repositories.ExamRepository;
@@ -201,7 +202,8 @@ public class SessionService {
             question.getOptions(),
             parsedContent.parts(),
             question.isTruncated(),
-            question.getImageData()
+            question.getImageData(),
+            MatchingPartsDTO.from(question.getMatching())
         );
     }
 

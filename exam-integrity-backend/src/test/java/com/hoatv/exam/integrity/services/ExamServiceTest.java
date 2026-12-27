@@ -1,6 +1,7 @@
 package com.hoatv.exam.integrity.services;
 
 import com.hoatv.exam.integrity.domain.Exam;
+import com.hoatv.exam.integrity.domain.MatchingQuestion;
 import com.hoatv.exam.integrity.domain.Question;
 import com.hoatv.exam.integrity.domain.QuestionBankItem;
 import com.hoatv.exam.integrity.dtos.CreateExamFromBankCommand;
@@ -24,6 +25,7 @@ import com.hoatv.fwk.common.exceptions.InvalidArgumentException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.List;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -42,6 +44,133 @@ class ExamServiceTest {
 
     @InjectMocks
     private ExamService examService;
+
+    @Test
+    void examDetailReturnsMatchingPartsWithoutAnswerKey() {
+        Question question = new Question();
+        question.setId("question-1");
+        question.setBankItemId("bank-1");
+        question.setQuestionNumber(1);
+        question.setContent("Match");
+        question.setType(Question.QuestionType.MATCHING_1);
+        question.setMatching(new MatchingQuestion(
+            List.of(new MatchingQuestion.Part("l1", "Cat", null)),
+            List.of(new MatchingQuestion.Part("r1", "Animal", null)),
+            List.of(new MatchingQuestion.Link("l1", "r1"))));
+        Exam exam = new Exam();
+        exam.setId("exam-1");
+        exam.setQuestions(List.of(question));
+        when(examRepository.findById("exam-1")).thenReturn(java.util.Optional.of(exam));
+
+        var result = new ObjectMapper().valueToTree(examService.getFullExam("exam-1").orElseThrow());
+        var matching = result.path("questions").path(0).path("matching");
+
+        assertThat(matching.path("leftParts").path(0).path("text").asText()).isEqualTo("Cat");
+        assertThat(matching.path("rightParts").path(0).path("text").asText()).isEqualTo("Animal");
+        assertThat(matching.has("correctLinks")).isFalse();
+    }
+
+    @Test
+    void exportPreservesMatchingDefinition() {
+        Question question = new Question();
+        question.setContent("Match");
+        question.setType(Question.QuestionType.MATCHING_2);
+        question.setMatching(new MatchingQuestion(
+            List.of(new MatchingQuestion.Part("l1", "Cat", null)),
+            List.of(new MatchingQuestion.Part("r1", "Animal", null)),
+            List.of(new MatchingQuestion.Link("l1", "r1"))));
+        Exam exam = new Exam();
+        exam.setQuestions(List.of(question));
+        when(examRepository.findById("exam-1")).thenReturn(java.util.Optional.of(exam));
+
+        var result = new ObjectMapper().valueToTree(examService.exportToJson("exam-1"));
+
+        assertThat(result.path("questions").path(0).path("matching").path("correctLinks").path(0)
+            .path("rightId").asText()).isEqualTo("r1");
+    }
+
+    @Test
+    void importedMatchingDefinitionRetainsAnswerKeyAndImages() throws Exception {
+        String payload = """
+            {"title":"Exam","questions":[{"content":"Match","type":"MATCHING_1",
+              "matching":{"leftParts":[{"id":"l1","text":"Cat"}],
+                "rightParts":[{"id":"r1","text":"Animal","imageData":"data:image/png;base64,aGVsbG8="}],
+                "correctLinks":[{"leftId":"l1","rightId":"r1"}]}}]}
+            """;
+
+        var imported = new ObjectMapper()
+            .configure(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
+            .readValue(payload, ExamImportPayload.class);
+        var roundTrip = new ObjectMapper().valueToTree(imported);
+
+        assertThat(roundTrip.path("questions").path(0).path("matching").path("correctLinks")
+            .path(0).path("rightId").asText()).isEqualTo("r1");
+        assertThat(roundTrip.path("questions").path(0).path("matching").path("rightParts")
+            .path(0).path("imageData").asText()).isEqualTo("data:image/png;base64,aGVsbG8=");
+    }
+
+    @Test
+    void createFromBankRejectsMatchingQuestions() {
+        QuestionBankItem matching = questionBankItem("matching-1", Question.QuestionType.MATCHING_1);
+        when(questionBankRepository.findAll()).thenReturn(List.of(matching));
+        CreateExamFromBankCommand command = new CreateExamFromBankCommand(
+            "Exam", 1800, null, null, List.of("matching-1"), 0, 0, 0);
+
+        assertThatThrownBy(() -> examService.createFromBank(command))
+            .isInstanceOf(InvalidArgumentException.class)
+            .hasMessageContaining("Matching questions");
+        verify(examRepository, never()).save(org.mockito.ArgumentMatchers.any(Exam.class));
+    }
+
+    @Test
+    void updateQuestionsFromBankRejectsMatchingQuestions() {
+        Exam exam = new Exam();
+        exam.setId("exam-1");
+        exam.setQuestions(List.of());
+        when(examRepository.findById("exam-1")).thenReturn(java.util.Optional.of(exam));
+        when(questionBankRepository.findAll())
+            .thenReturn(List.of(questionBankItem("matching-1", Question.QuestionType.MATCHING_2)));
+
+        assertThatThrownBy(() -> examService.updateQuestionsFromBank(
+            "exam-1", new UpdateExamQuestionsFromBankCommand(List.of("matching-1"))))
+            .isInstanceOf(InvalidArgumentException.class)
+            .hasMessageContaining("Matching questions");
+        verify(examRepository, never()).save(org.mockito.ArgumentMatchers.any(Exam.class));
+    }
+
+    @Test
+    void syncRejectsMatchingBankItemWithoutChangingExam() {
+        Question original = questionFromBankItem("q-1", "matching-1");
+        original.setType(Question.QuestionType.MCQ);
+        Exam exam = new Exam();
+        exam.setId("exam-1");
+        exam.setQuestions(List.of(original));
+        when(examRepository.findById("exam-1")).thenReturn(java.util.Optional.of(exam));
+        when(questionBankRepository.findAllById(List.of("matching-1")))
+            .thenReturn(List.of(questionBankItem("matching-1", Question.QuestionType.MATCHING_3)));
+
+        assertThatThrownBy(() -> examService.syncQuestionsFromBank("exam-1"))
+            .isInstanceOf(InvalidArgumentException.class)
+            .hasMessageContaining("Matching questions");
+        assertThat(original.getType()).isEqualTo(Question.QuestionType.MCQ);
+        verify(examRepository, never()).save(org.mockito.ArgumentMatchers.any(Exam.class));
+    }
+
+    @Test
+    void importRejectsMatchingQuestionWithExplicitPoints() {
+        ExamImportPayload payload = new ExamImportPayload(
+            "Exam", 1800, List.of(),
+            List.of(new ExamImportPayload.ImportedQuestion(
+                "Match", "MATCHING_4", 1.0, null, null, null)));
+        org.mockito.Mockito.lenient().when(questionBankRepository.save(
+            org.mockito.ArgumentMatchers.any(QuestionBankItem.class)))
+            .thenAnswer(invocation -> invocation.getArgument(0));
+
+        assertThatThrownBy(() -> examService.importFromJson(payload))
+            .isInstanceOf(InvalidArgumentException.class)
+            .hasMessageContaining("Matching questions");
+        verify(examRepository, never()).save(org.mockito.ArgumentMatchers.any(Exam.class));
+    }
 
     @Test
     void createFromBankSkipsQuestionsAlreadyUsedInOtherExams() {

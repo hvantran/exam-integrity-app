@@ -39,12 +39,20 @@ const TYPE_OPTIONS: { value: QuestionType; label: string }[] = [
   { value: 'MCQ', label: 'MCQ' },
   { value: 'ESSAY_SHORT', label: 'Essay (Short)' },
   { value: 'ESSAY_LONG', label: 'Essay (Long)' },
+  { value: 'MATCHING_1', label: 'Matching 1' },
+  { value: 'MATCHING_2', label: 'Matching 2' },
+  { value: 'MATCHING_3', label: 'Matching 3' },
+  { value: 'MATCHING_4', label: 'Matching 4' },
 ];
 
 const DEFAULT_POINTS_BY_TYPE: Record<QuestionType, number> = {
   MCQ: 0.5,
   ESSAY_SHORT: 1,
   ESSAY_LONG: 2,
+  MATCHING_1: 1,
+  MATCHING_2: 1,
+  MATCHING_3: 1,
+  MATCHING_4: 1,
 };
 
 export const extractOptionParts = (raw: string): { text: string; imageBase64?: string } => {
@@ -87,6 +95,7 @@ const toEditForm = (q: DraftQuestionDTO): ExamIntegrityQuestionBankEditFormState
     points: q.points ?? DEFAULT_POINTS_BY_TYPE[q.type ?? 'MCQ'],
     tags: q.rubric?.keywords?.join(', ') ?? '',
     imageData: q.imageData ?? '',
+    matching: q.matching,
   };
 };
 
@@ -236,6 +245,8 @@ const QuestionBankPage: React.FC = () => {
       options: mapPreviewOptions(question.options),
       questionParts: previewPayload.questionParts,
       imageData: question.imageData,
+      matching: question.matching,
+      points: question.points,
     };
   });
 
@@ -286,6 +297,7 @@ const QuestionBankPage: React.FC = () => {
         correctAnswer: form.type === 'MCQ' ? normalizedCorrectAnswer : undefined,
         rubric: tagList.length ? { keywords: tagList } : undefined,
         imageData: form.imageData || undefined,
+        matching: form.type.startsWith('MATCHING_') ? form.matching : undefined,
       },
     });
   };
@@ -309,6 +321,7 @@ const QuestionBankPage: React.FC = () => {
       correctAnswer: form.type === 'MCQ' ? normalizedCorrectAnswer : undefined,
       rubric: tagList.length ? { keywords: tagList } : undefined,
       imageData: form.imageData || undefined,
+      matching: form.type.startsWith('MATCHING_') ? form.matching : undefined,
       reviewStatus: undefined,
       teacherNotes: undefined,
     } as DraftQuestionEditCommand);

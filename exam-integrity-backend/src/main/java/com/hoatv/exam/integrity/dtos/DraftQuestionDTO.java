@@ -1,5 +1,6 @@
 package com.hoatv.exam.integrity.dtos;
 
+import com.hoatv.exam.integrity.domain.MatchingQuestion;
 import java.util.List;
 
 /**
@@ -27,6 +28,7 @@ public record DraftQuestionDTO(
         double parserConfidence,
         Integer pageNumber,
         List<String> parserWarnings,
-        String reviewStatus // PENDING | APPROVED | CORRECTED | EXCLUDED
+        String reviewStatus, // PENDING | APPROVED | CORRECTED | EXCLUDED
+        MatchingQuestion matching
 ) {
 }
