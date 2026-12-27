@@ -14,5 +14,6 @@ public record QuestionSummaryDTO(
     List<String> options,
     List<QuestionPartDTO> questionParts,
     boolean truncated,
-    String imageData
+    String imageData,
+    MatchingPartsDTO matching
 ) {}

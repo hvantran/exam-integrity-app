@@ -33,6 +33,8 @@ public class QuestionBankItem {
 
     private String correctAnswer;
 
+    private MatchingQuestion matching;
+
     private Rubric rubric;
 
     @Indexed
@@ -67,6 +69,9 @@ public class QuestionBankItem {
 
     public String getCorrectAnswer() { return correctAnswer; }
     public void setCorrectAnswer(String correctAnswer) { this.correctAnswer = correctAnswer; }
+
+    public MatchingQuestion getMatching() { return matching; }
+    public void setMatching(MatchingQuestion matching) { this.matching = matching; }
 
     public Rubric getRubric() { return rubric; }
     public void setRubric(Rubric rubric) { this.rubric = rubric; }

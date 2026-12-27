@@ -2,6 +2,7 @@ package com.hoatv.exam.integrity.services;
 
 import com.hoatv.exam.integrity.domain.Question;
 import com.hoatv.exam.integrity.domain.QuestionBankItem;
+import com.hoatv.exam.integrity.domain.MatchingQuestion;
 import com.hoatv.exam.integrity.dtos.DraftQuestionDTO;
 import com.hoatv.exam.integrity.dtos.DraftQuestionEditCommand;
 import com.hoatv.exam.integrity.dtos.RubricDTO;
@@ -19,7 +20,11 @@ import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Base64;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -113,6 +118,8 @@ public class QuestionBankService {
         if (cmd.content() == null || cmd.content().isBlank()) {
             throw new InvalidArgumentException("Question content is required");
         }
+        Question.QuestionType type = resolveMutationType(cmd.type(), Question.QuestionType.MCQ);
+        validateMatching(type, cmd.matching());
         String hash = sha256(cmd.content());
         bankRepository.findByContentHash(hash).ifPresent(existing -> {
             throw new DuplicateResourceException("A question with identical content already exists in the bank");
@@ -121,15 +128,11 @@ public class QuestionBankService {
         item.setId(UUID.randomUUID().toString());
         item.setContentHash(hash);
         item.setContent(cmd.content());
-        if (cmd.type() != null && !cmd.type().isBlank()) {
-            try { item.setType(Question.QuestionType.valueOf(cmd.type().toUpperCase())); }
-            catch (IllegalArgumentException ignored) { item.setType(Question.QuestionType.MCQ); }
-        } else {
-            item.setType(Question.QuestionType.MCQ);
-        }
+        item.setType(type);
         item.setPoints(cmd.points() > 0 ? cmd.points() : 1.0);
         item.setOptions(cmd.options() != null ? cmd.options() : List.of());
         item.setCorrectAnswer(cmd.correctAnswer());
+        item.setMatching(cmd.matching());
         if (cmd.rubric() != null) {
             com.hoatv.exam.integrity.domain.Rubric rubric = new com.hoatv.exam.integrity.domain.Rubric();
             rubric.setKeywords(cmd.rubric().keywords());
@@ -159,13 +162,14 @@ public class QuestionBankService {
     public DraftQuestionDTO update(String id, DraftQuestionEditCommand cmd) {
         QuestionBankItem item = bankRepository.findById(id)
             .orElseThrow(() -> new EntityNotFoundException("Question not found: " + id));
+        Question.QuestionType type = resolveMutationType(cmd.type(), item.getType());
+        MatchingQuestion matching = type != null && type.isMatching()
+            ? (cmd.matching() != null ? cmd.matching() : item.getMatching())
+            : cmd.matching();
+        validateMatching(type, matching);
         if (cmd.content() != null) item.setContent(cmd.content());
-        if (cmd.type() != null) {
-            Question.QuestionType updatedType = parseQuestionType(cmd.type());
-            if (updatedType != null) {
-                item.setType(updatedType);
-            }
-        }
+        if (type != null) item.setType(type);
+        item.setMatching(matching);
         if (cmd.points() > 0) item.setPoints(cmd.points());
         if (cmd.options() != null) item.setOptions(cmd.options());
         if (cmd.correctAnswer() != null) item.setCorrectAnswer(cmd.correctAnswer());
@@ -184,6 +188,81 @@ public class QuestionBankService {
             item.setTags(extractKeywords(cmd));
         }
         return toDTO(bankRepository.save(item));
+    }
+
+    private Question.QuestionType resolveMutationType(String rawType, Question.QuestionType fallback) {
+        if (rawType == null || rawType.isBlank()) {
+            return fallback;
+        }
+        String normalized = rawType.trim().toUpperCase(Locale.ROOT);
+        try {
+            return Question.QuestionType.valueOf(normalized);
+        } catch (IllegalArgumentException ex) {
+            if (normalized.startsWith("MATCHING")) {
+                throw new InvalidArgumentException("Unsupported matching question type: " + rawType);
+            }
+            return fallback;
+        }
+    }
+
+    private void validateMatching(Question.QuestionType type, MatchingQuestion matching) {
+        if (type == null || !type.isMatching()) {
+            if (matching != null) {
+                throw new InvalidArgumentException("Matching data requires a matching question type");
+            }
+            return;
+        }
+        if (matching == null || matching.leftParts() == null || matching.rightParts() == null
+            || matching.correctLinks() == null || matching.leftParts().isEmpty()
+            || matching.rightParts().isEmpty()) {
+            throw new InvalidArgumentException("Matching questions require parts and correct links");
+        }
+
+        Set<String> allIds = new HashSet<>();
+        Set<String> leftIds = validateParts(matching.leftParts(), allIds);
+        Set<String> rightIds = validateParts(matching.rightParts(), allIds);
+        Set<String> linkedLeftIds = new HashSet<>();
+        for (MatchingQuestion.Link link : matching.correctLinks()) {
+            if (link == null || !leftIds.contains(link.leftId()) || !rightIds.contains(link.rightId())
+                || !linkedLeftIds.add(link.leftId())) {
+                throw new InvalidArgumentException("Invalid matching link");
+            }
+        }
+        if (!linkedLeftIds.equals(leftIds)) {
+            throw new InvalidArgumentException("Each left part must have one correct target");
+        }
+    }
+
+    private Set<String> validateParts(List<MatchingQuestion.Part> parts, Set<String> allIds) {
+        Set<String> ids = new HashSet<>();
+        for (MatchingQuestion.Part part : parts) {
+            if (part == null || part.id() == null || part.id().isBlank() || !allIds.add(part.id())) {
+                throw new InvalidArgumentException("Matching part IDs must be unique and nonblank");
+            }
+            boolean hasText = part.text() != null && !part.text().isBlank();
+            boolean hasImage = part.imageData() != null && !part.imageData().isBlank();
+            if (!hasText && !hasImage) {
+                throw new InvalidArgumentException("Matching parts require text or an image");
+            }
+            if (hasImage) {
+                validateImageData(part.imageData());
+            }
+            ids.add(part.id());
+        }
+        return ids;
+    }
+
+    private void validateImageData(String imageData) {
+        int separator = imageData.indexOf(',');
+        if (separator < 0 || !imageData.substring(0, separator)
+            .matches("data:image/[A-Za-z0-9.+-]+;base64") || separator == imageData.length() - 1) {
+            throw new InvalidArgumentException("Matching image must be a Base64 image Data URI");
+        }
+        try {
+            Base64.getDecoder().decode(imageData.substring(separator + 1));
+        } catch (IllegalArgumentException ex) {
+            throw new InvalidArgumentException("Matching image must be a Base64 image Data URI");
+        }
     }
 
     private List<String> extractKeywords(DraftQuestionEditCommand cmd) {
@@ -222,7 +301,8 @@ public class QuestionBankService {
             1.0,
             null,
             List.of(),
-            "APPROVED"
+            "APPROVED",
+            item.getMatching()
         );
     }
 }

@@ -1,6 +1,14 @@
 /** FE-02: UI-level types matching BE DTOs. */
 
-export type QuestionType = 'MCQ' | 'ESSAY_SHORT' | 'ESSAY_LONG';
+export type QuestionType =
+  | 'MCQ' | 'ESSAY_SHORT' | 'ESSAY_LONG'
+  | 'MATCHING_1' | 'MATCHING_2' | 'MATCHING_3' | 'MATCHING_4';
+
+export interface MatchingQuestion {
+  leftParts: { id: string; text: string; imageData?: string | null }[];
+  rightParts: { id: string; text: string; imageData?: string | null }[];
+  correctLinks: { leftId: string; rightId: string }[];
+}
 
 export interface QuestionOption {
   label: string;
@@ -55,6 +63,7 @@ export interface DraftQuestionDTO {
   ocrConfidence?: number;
   parserConfidence: number;
   imageData?: string; // Optional Base64 Data URI for the question image
+  matching?: MatchingQuestion | null;
   pageNumber?: number;
   parserWarnings?: string[];
   reviewStatus: 'PENDING' | 'APPROVED' | 'CORRECTED' | 'EXCLUDED';
@@ -107,6 +116,7 @@ export interface DraftQuestionEditCommand {
   correctAnswer?: string;
   rubric?: RubricDTO;
   imageData?: string; // Optional Base64 Data URI for the question image
+  matching?: MatchingQuestion | null;
   reviewStatus?: 'APPROVED' | 'CORRECTED' | 'EXCLUDED';
   teacherNotes?: string;
 }

@@ -1,5 +1,6 @@
 package com.hoatv.exam.integrity.dtos;
 
+import com.hoatv.exam.integrity.domain.MatchingQuestion;
 import java.util.List;
 
 public record ExamExportPayload(
@@ -15,6 +16,7 @@ public record ExamExportPayload(
         double points,
         List<String> options,
         String correctAnswer,
-        String imageData
+        String imageData,
+        MatchingQuestion matching
     ) {}
 }

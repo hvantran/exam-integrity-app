@@ -1,5 +1,6 @@
 package com.hoatv.exam.integrity.dtos;
 
+import com.hoatv.exam.integrity.domain.MatchingQuestion;
 import java.util.List;
 
 /**
@@ -15,5 +16,6 @@ public record DraftQuestionEditCommand(
     RubricDTO rubric,
     String reviewStatus,   // APPROVED | CORRECTED | EXCLUDED
     String teacherNotes,
-    String imageData
+    String imageData,
+    MatchingQuestion matching
 ) {}

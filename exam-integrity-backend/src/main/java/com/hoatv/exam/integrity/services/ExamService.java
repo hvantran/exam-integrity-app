@@ -8,6 +8,7 @@ import com.hoatv.exam.integrity.dtos.ExamExportPayload;
 import com.hoatv.exam.integrity.dtos.ExamImportPayload;
 import com.hoatv.exam.integrity.dtos.ExamDTO;
 import com.hoatv.exam.integrity.dtos.QuestionSummaryDTO;
+import com.hoatv.exam.integrity.dtos.MatchingPartsDTO;
 import com.hoatv.exam.integrity.dtos.SyncExamQuestionsSummaryDTO;
 import com.hoatv.exam.integrity.dtos.UpdateExamQuestionsFromBankCommand;
 import com.hoatv.exam.integrity.repositories.ExamRepository;
@@ -155,7 +156,8 @@ public class ExamService {
             q.getOptions(),
             parsedContent.parts(),
             q.isTruncated(),
-            q.getImageData()
+            q.getImageData(),
+            MatchingPartsDTO.from(q.getMatching())
         );
     }
 
@@ -383,6 +385,7 @@ public class ExamService {
         }
 
         List<QuestionBankItem> bankItems = questionBankRepository.findAllById(bankItemIds);
+        bankItems.forEach(item -> requireExamSupportedType(item.getType()));
         Map<String, QuestionBankItem> bankMap = bankItems.stream()
             .collect(Collectors.toMap(QuestionBankItem::getId, item -> item, (a, b) -> a));
 
@@ -440,6 +443,7 @@ public class ExamService {
 
 
     private Question bankItemToQuestion(QuestionBankItem item) {
+        requireExamSupportedType(item.getType());
         Question q = new Question();
         q.setId(UUID.randomUUID().toString());
         q.setBankItemId(item.getId());
@@ -528,6 +532,7 @@ public class ExamService {
         }
 
         Question.QuestionType questionType = parseQuestionType(imported.type());
+        requireExamSupportedType(questionType);
         double points = imported.points() != null && imported.points() > 0
             ? imported.points()
             : defaultPoints(questionType);
@@ -558,7 +563,8 @@ public class ExamService {
                 question.getPoints(),
                 question.getOptions() != null ? question.getOptions() : List.of(),
                 question.getCorrectAnswer(),
-                question.getImageData()
+                question.getImageData(),
+                question.getMatching()
             ))
             .toList();
 
@@ -622,7 +628,15 @@ public class ExamService {
             case MCQ -> 0.5;
             case ESSAY_SHORT -> 1.0;
             case ESSAY_LONG -> 2.0;
+            case MATCHING_1, MATCHING_2, MATCHING_3, MATCHING_4 ->
+                throw new InvalidArgumentException("Matching questions are not supported in exams");
         };
+    }
+
+    private void requireExamSupportedType(Question.QuestionType type) {
+        if (type != null && type.isMatching()) {
+            throw new InvalidArgumentException("Matching questions are not supported in exams");
+        }
     }
 
     private String sha256(String input) {
