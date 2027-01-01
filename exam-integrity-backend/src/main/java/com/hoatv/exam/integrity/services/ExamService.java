@@ -155,7 +155,9 @@ public class ExamService {
             q.getOptions(),
             parsedContent.parts(),
             q.isTruncated(),
-            q.getImageData()
+            q.getImageData(),
+            q.isColoringEnabled(),
+            null
         );
     }
 
@@ -436,6 +438,7 @@ public class ExamService {
         q.setCorrectAnswer(item.getCorrectAnswer());
         q.setRubric(item.getRubric());
         q.setImageData(item.getImageData());
+        q.setColoringEnabled(item.isColoringEnabled());
     }
 
 
@@ -449,6 +452,7 @@ public class ExamService {
         q.setOptions(item.getOptions() != null ? item.getOptions() : List.of());
         q.setCorrectAnswer(item.getCorrectAnswer());
         q.setImageData(item.getImageData());
+        q.setColoringEnabled(item.isColoringEnabled());
         return q;
     }
 
@@ -543,6 +547,8 @@ public class ExamService {
             : List.of());
         question.setCorrectAnswer(imported.correctAnswer() != null ? imported.correctAnswer().trim() : null);
         question.setImageData(imported.imageData());
+        question.setColoringEnabled(ColoringEligibility.resolve(
+            questionType, imported.imageData(), false, imported.coloringEnabled()));
         return question;
     }
 
@@ -558,7 +564,8 @@ public class ExamService {
                 question.getPoints(),
                 question.getOptions() != null ? question.getOptions() : List.of(),
                 question.getCorrectAnswer(),
-                question.getImageData()
+                question.getImageData(),
+                question.isColoringEnabled()
             ))
             .toList();
 
@@ -608,6 +615,7 @@ public class ExamService {
                 item.setOptions(q.getOptions());
                 item.setCorrectAnswer(q.getCorrectAnswer());
                 item.setImageData(q.getImageData());
+                item.setColoringEnabled(q.isColoringEnabled());
                 item.setTags(tags != null ? tags : List.of());
                 item.setSourceExamId(examId);
                 item.setAddedAt(Instant.now());

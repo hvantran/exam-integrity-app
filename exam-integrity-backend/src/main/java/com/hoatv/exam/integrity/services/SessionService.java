@@ -3,7 +3,10 @@ package com.hoatv.exam.integrity.services;
 import com.hoatv.exam.integrity.domain.Exam;
 import com.hoatv.exam.integrity.domain.ExamSession;
 import com.hoatv.exam.integrity.domain.Question;
+import com.hoatv.exam.integrity.domain.PictureDrawing;
+import com.hoatv.exam.integrity.dtos.AnswerDTO;
 import com.hoatv.exam.integrity.dtos.AnswerPartDTO;
+import com.hoatv.exam.integrity.dtos.PictureDrawingDTO;
 import com.hoatv.exam.integrity.dtos.QuestionSummaryDTO;
 import com.hoatv.exam.integrity.dtos.SessionDTO;
 import com.hoatv.exam.integrity.repositories.ExamRepository;
@@ -126,21 +129,40 @@ public class SessionService {
             .or(() -> (questionNumber >= 1 && questionNumber <= questionList.size())
                 ? Optional.of(questionList.get(questionNumber - 1))
                 : Optional.empty())
-            .map(this::toQuestionSummary)
+            .map(question -> toQuestionSummary(question, session))
             .orElseThrow(() -> new EntityNotFoundException(
                 "Question " + questionNumber + " not found"));
     }
 
     // BE-15: saveAnswer
-    public void saveAnswer(String sessionId, String questionId, String answer, boolean flaggedForReview, List<AnswerPartDTO> answerParts) {
+    public void saveAnswer(String sessionId, String questionId, String answer, boolean flaggedForReview,
+                           List<AnswerPartDTO> answerParts, PictureDrawingDTO drawing) {
         ExamSession session = findSessionOrThrow(sessionId);
         if (session.getStatus() != ExamSession.SessionStatus.ACTIVE) {
             throw new InvalidArgumentException("Session is not ACTIVE");
+        }
+        PictureDrawing pictureDrawing = Optional.ofNullable(session.getAnswers().get(questionId))
+            .map(ExamSession.AnswerRecord::getPictureDrawing).orElse(null);
+        if (drawing != null) {
+            Exam exam = examRepository.findById(session.getExamId())
+                .orElseThrow(() -> new EntityNotFoundException("Exam not found"));
+            Question question = exam.getQuestions().stream()
+                .filter(item -> questionId.equals(item.getId()))
+                .findFirst()
+                .orElseThrow(() -> new EntityNotFoundException("Question not found"));
+            if (!question.isColoringEnabled()
+                    || (question.getType() != Question.QuestionType.ESSAY_SHORT
+                        && question.getType() != Question.QuestionType.ESSAY_LONG)
+                    || question.getImageData() == null || question.getImageData().isBlank()) {
+                throw new InvalidArgumentException("Coloring is not enabled for this question");
+            }
+            pictureDrawing = PictureDrawingMapper.toDomain(drawing);
         }
         ExamSession.AnswerRecord answerRecord = new ExamSession.AnswerRecord();
         answerRecord.setAnswer(normalizeAnswer(answer, answerParts));
         answerRecord.setAnswerParts(toAnswerPartRecords(answerParts));
         answerRecord.setFlaggedForReview(flaggedForReview);
+        answerRecord.setPictureDrawing(pictureDrawing);
         answerRecord.setSavedAt(Instant.now());
         session.getAnswers().put(questionId, answerRecord);
         sessionRepository.save(session);
@@ -184,12 +206,18 @@ public class SessionService {
             s.getStartedAt(), remainingSeconds);
     }
 
-    private QuestionSummaryDTO toQuestionSummary(Question question) {
+    private QuestionSummaryDTO toQuestionSummary(Question question, ExamSession session) {
         QuestionStructureParser.ParsedQuestionContent parsedContent =
             question.getType() == Question.QuestionType.MCQ
                 ? QuestionStructureParser.ParsedQuestionContent.empty()
                 : QuestionStructureParser.parse(question.getContent());
 
+        ExamSession.AnswerRecord saved = session.getAnswers().get(question.getId());
+        AnswerDTO savedAnswer = saved == null ? null : new AnswerDTO(
+            question.getId(), saved.getAnswer(), saved.isFlaggedForReview(),
+            saved.getAnswerParts() == null ? List.of() : saved.getAnswerParts().stream()
+                .map(part -> new AnswerPartDTO(part.getKey(), part.getAnswer())).toList(),
+            PictureDrawingMapper.toDto(saved.getPictureDrawing()));
         return new QuestionSummaryDTO(
             question.getId(),
             question.getBankItemId(),
@@ -201,7 +229,9 @@ public class SessionService {
             question.getOptions(),
             parsedContent.parts(),
             question.isTruncated(),
-            question.getImageData()
+            question.getImageData(),
+            question.isColoringEnabled(),
+            savedAnswer
         );
     }
 

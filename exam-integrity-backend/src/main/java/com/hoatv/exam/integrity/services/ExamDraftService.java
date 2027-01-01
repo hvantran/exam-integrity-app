@@ -144,6 +144,11 @@ public class ExamDraftService {
         requireEditable(draft);
 
         DraftQuestion q = findQuestionOrThrow(draft, questionId);
+        Question.QuestionType nextType = cmd.type() != null
+                ? Question.QuestionType.valueOf(cmd.type()) : q.getType();
+        String nextImage = cmd.imageData() != null ? cmd.imageData() : q.getImageData();
+        boolean coloringEnabled = ColoringEligibility.resolve(
+                nextType, nextImage, q.isColoringEnabled(), cmd.coloringEnabled());
         if (cmd.content() != null)
             q.setContent(cmd.content());
         if (cmd.type() != null)
@@ -158,6 +163,7 @@ public class ExamDraftService {
             q.setRubric(toRubricDomain(cmd.rubric()));
         if (cmd.imageData() != null)
             q.setImageData(cmd.imageData());
+        q.setColoringEnabled(coloringEnabled);
         if (cmd.reviewStatus() != null)
             q.setReviewStatus(DraftQuestion.ReviewStatus.valueOf(cmd.reviewStatus()));
         draftRepository.save(draft);
@@ -197,6 +203,8 @@ public class ExamDraftService {
             q.setRubric(toRubricDomain(cmd.rubric()));
         if (cmd.imageData() != null)
             q.setImageData(cmd.imageData());
+        q.setColoringEnabled(ColoringEligibility.resolve(
+                q.getType(), q.getImageData(), false, cmd.coloringEnabled()));
         q.setReviewStatus(DraftQuestion.ReviewStatus.APPROVED);
         q.setParserConfidence(1.0);
 
@@ -329,6 +337,7 @@ public class ExamDraftService {
             item.setCorrectAnswer(q.getCorrectAnswer());
             item.setRubric(q.getRubric());
             item.setImageData(q.getImageData());
+            item.setColoringEnabled(q.isColoringEnabled());
             item.setTags(tags != null ? tags : List.of());
             item.setSourceExamId(examId);
             item.setAddedAt(Instant.now());
@@ -454,6 +463,7 @@ public class ExamDraftService {
         q.setRubric(dq.getRubric());
         q.setTruncated(dq.isTruncated());
         q.setImageData(dq.getImageData());
+        q.setColoringEnabled(dq.isColoringEnabled());
         return q;
     }
 
@@ -500,7 +510,8 @@ public class ExamDraftService {
                 q.getParserConfidence(),
                 q.getPageNumber(),
                 q.getParserWarnings(),
-                q.getReviewStatus() != null ? q.getReviewStatus().name() : "PENDING");
+                q.getReviewStatus() != null ? q.getReviewStatus().name() : "PENDING",
+                q.isColoringEnabled());
     }
 
     private Rubric toRubricDomain(RubricDTO dto) {

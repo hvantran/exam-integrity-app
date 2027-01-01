@@ -1,7 +1,9 @@
 package com.hoatv.exam.integrity.services;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hoatv.exam.integrity.domain.Exam;
 import com.hoatv.exam.integrity.domain.ExamSession;
+import com.hoatv.exam.integrity.domain.Question;
 import com.hoatv.exam.integrity.dtos.SessionDTO;
 import com.hoatv.exam.integrity.repositories.ExamRepository;
 import com.hoatv.exam.integrity.repositories.SessionRepository;
@@ -50,6 +52,26 @@ class SessionServiceTest {
     @AfterEach
     void tearDown() {
         UserContext.clear();
+    }
+
+    @Test
+    void studentQuestionIncludesTeacherColoringSetting() {
+        ExamSession session = new ExamSession();
+        session.setExamId("exam-1");
+        session.setStatus(ExamSession.SessionStatus.ACTIVE);
+        Question question = new Question();
+        question.setQuestionNumber(1);
+        question.setContent("Color the image");
+        question.setType(Question.QuestionType.ESSAY_SHORT);
+        question.setImageData("data:image/png;base64,abc");
+        question.setColoringEnabled(true);
+        Exam exam = new Exam();
+        exam.setQuestions(List.of(question));
+        when(sessionRepository.findById("session-1")).thenReturn(Optional.of(session));
+        when(examRepository.findById("exam-1")).thenReturn(Optional.of(exam));
+
+        assertThat(new ObjectMapper().valueToTree(sessionService.getQuestion("session-1", 1))
+                .path("coloringEnabled").asBoolean()).isTrue();
     }
 
     @Test

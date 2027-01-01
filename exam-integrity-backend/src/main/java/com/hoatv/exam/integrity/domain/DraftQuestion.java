@@ -53,6 +53,8 @@ public class DraftQuestion {
     /** Base64-encoded image data (Data URI) attached by teacher during review. */
     private String imageData;
 
+    private boolean coloringEnabled;
+
     /** True when the parser detected the question text was cut by a page break. */
     private boolean truncated;
 
@@ -173,6 +175,9 @@ public class DraftQuestion {
 
     public String getImageData() { return imageData; }
     public void setImageData(String imageData) { this.imageData = imageData; }
+
+    public boolean isColoringEnabled() { return coloringEnabled; }
+    public void setColoringEnabled(boolean coloringEnabled) { this.coloringEnabled = coloringEnabled; }
 
     public boolean isTruncated() { return truncated; }
     public void setTruncated(boolean truncated) { this.truncated = truncated; }

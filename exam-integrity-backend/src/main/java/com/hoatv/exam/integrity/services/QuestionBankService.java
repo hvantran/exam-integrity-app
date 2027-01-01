@@ -141,6 +141,8 @@ public class QuestionBankService {
         item.setTags(extractKeywords(cmd));
         item.setAddedAt(Instant.now());
         item.setImageData(cmd.imageData());
+        item.setColoringEnabled(ColoringEligibility.resolve(
+            item.getType(), item.getImageData(), false, cmd.coloringEnabled()));
         return toDTO(bankRepository.save(item));
     }
 
@@ -159,17 +161,22 @@ public class QuestionBankService {
     public DraftQuestionDTO update(String id, DraftQuestionEditCommand cmd) {
         QuestionBankItem item = bankRepository.findById(id)
             .orElseThrow(() -> new EntityNotFoundException("Question not found: " + id));
+        Question.QuestionType parsedType = parseQuestionType(cmd.type());
+        Question.QuestionType nextType = parsedType != null ? parsedType : item.getType();
+        String nextImage = cmd.imageData() != null ? cmd.imageData() : item.getImageData();
+        boolean coloringEnabled = ColoringEligibility.resolve(
+            nextType, nextImage, item.isColoringEnabled(), cmd.coloringEnabled());
         if (cmd.content() != null) item.setContent(cmd.content());
         if (cmd.type() != null) {
-            Question.QuestionType updatedType = parseQuestionType(cmd.type());
-            if (updatedType != null) {
-                item.setType(updatedType);
+            if (parsedType != null) {
+                item.setType(parsedType);
             }
         }
         if (cmd.points() > 0) item.setPoints(cmd.points());
         if (cmd.options() != null) item.setOptions(cmd.options());
         if (cmd.correctAnswer() != null) item.setCorrectAnswer(cmd.correctAnswer());
         if (cmd.imageData() != null) item.setImageData(cmd.imageData());
+        item.setColoringEnabled(coloringEnabled);
         if (cmd.rubric() != null) {
             com.hoatv.exam.integrity.domain.Rubric rubric = item.getRubric();
             if (rubric == null) {
@@ -222,7 +229,8 @@ public class QuestionBankService {
             1.0,
             null,
             List.of(),
-            "APPROVED"
+            "APPROVED",
+            item.isColoringEnabled()
         );
     }
 }

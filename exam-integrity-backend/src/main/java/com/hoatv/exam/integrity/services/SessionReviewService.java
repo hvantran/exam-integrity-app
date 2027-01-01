@@ -102,7 +102,8 @@ public class SessionReviewService {
             .map(score -> toScoreDTO(
                 score,
                 questionMap.get(score.getQuestionId()),
-                optionLookupByQuestionId.get(score.getQuestionId())
+                optionLookupByQuestionId.get(score.getQuestionId()),
+                session.getAnswers().get(score.getQuestionId())
             ))
             .toList();
 
@@ -289,7 +290,8 @@ public class SessionReviewService {
         return label + ". " + normalizedOptionText;
     }
 
-    private ScoreDTO toScoreDTO(Score score, Question question, Map<String, String> optionLookup) {
+    private ScoreDTO toScoreDTO(Score score, Question question, Map<String, String> optionLookup,
+                                ExamSession.AnswerRecord answer) {
         String questionText = question != null ? question.getContent() : null;
         
         String studentAnswerDisplay = score.getStudentAnswer();
@@ -315,7 +317,9 @@ public class SessionReviewService {
             studentAnswerDisplay,
             correctAnswerDisplay,
             score.getExplanation(),
-            score.getScoreBreakdownJson()
+            score.getScoreBreakdownJson(),
+            question != null && question.isColoringEnabled() ? question.getImageData() : null,
+            answer != null ? PictureDrawingMapper.toDto(answer.getPictureDrawing()) : null
         );
     }
 
@@ -395,6 +399,9 @@ public class SessionReviewService {
             return false;
         }
         if (record.getAnswer() != null && !record.getAnswer().trim().isEmpty()) {
+            return true;
+        }
+        if (record.getPictureDrawing() != null && !record.getPictureDrawing().strokes().isEmpty()) {
             return true;
         }
         if (record.getAnswerParts() != null && !record.getAnswerParts().isEmpty()) {

@@ -58,7 +58,8 @@ public class SessionController {
             questionId,
             answerDTO.answer(),
             answerDTO.flaggedForReview(),
-            answerDTO.answerParts()
+            answerDTO.answerParts(),
+            answerDTO.pictureDrawing()
         );
         return ResponseEntity.noContent().build();
     }

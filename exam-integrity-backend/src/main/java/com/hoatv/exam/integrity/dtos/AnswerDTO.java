@@ -7,5 +7,6 @@ public record AnswerDTO(
     String questionId,
     String answer,
     boolean flaggedForReview,
-    List<AnswerPartDTO> answerParts
+    List<AnswerPartDTO> answerParts,
+    PictureDrawingDTO pictureDrawing
 ) {}

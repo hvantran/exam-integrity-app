@@ -12,5 +12,7 @@ public record ScoreDTO(
     String studentAnswer,
     String correctAnswer,
     String explanation,
-    String scoreBreakdownJson
+    String scoreBreakdownJson,
+    String questionImageData,
+    PictureDrawingDTO pictureDrawing
 ) {}
