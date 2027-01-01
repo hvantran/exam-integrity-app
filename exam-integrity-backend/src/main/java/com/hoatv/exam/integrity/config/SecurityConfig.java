@@ -3,6 +3,7 @@ package com.hoatv.exam.integrity.config;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -65,6 +66,8 @@ public class SecurityConfig {
                 ).permitAll()
                 // Teacher / Admin endpoints (exam draft ingestion & question bank)
                 .requestMatchers("/api/drafts/**", "/api/questions/**").hasAnyRole(ROLE_ADMIN, ROLE_TEACHER)
+                .requestMatchers(HttpMethod.PUT, "/api/exams/*/publication").hasAnyRole(ROLE_ADMIN, ROLE_TEACHER)
+                .requestMatchers(HttpMethod.GET, "/api/exams/all", "/api/exams/*/export").hasAnyRole(ROLE_ADMIN, ROLE_TEACHER)
                 // Student, Teacher, Admin can access exams and sessions
                 .requestMatchers("/api/exams/**", "/api/sessions/**").hasAnyRole(ROLE_STUDENT, ROLE_TEACHER, ROLE_ADMIN)
                 // Auth info, profile, shop, and hatchery endpoints

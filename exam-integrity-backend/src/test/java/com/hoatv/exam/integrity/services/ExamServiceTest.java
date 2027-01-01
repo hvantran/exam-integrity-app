@@ -1,6 +1,7 @@
 package com.hoatv.exam.integrity.services;
 
 import com.hoatv.exam.integrity.domain.Exam;
+import com.hoatv.exam.integrity.domain.ExamSession;
 import com.hoatv.exam.integrity.domain.Question;
 import com.hoatv.exam.integrity.domain.QuestionBankItem;
 import com.hoatv.exam.integrity.dtos.CreateExamFromBankCommand;
@@ -10,6 +11,8 @@ import com.hoatv.exam.integrity.dtos.SyncExamQuestionsSummaryDTO;
 import com.hoatv.exam.integrity.dtos.UpdateExamQuestionsFromBankCommand;
 import com.hoatv.exam.integrity.repositories.ExamRepository;
 import com.hoatv.exam.integrity.repositories.QuestionBankRepository;
+import com.hoatv.exam.integrity.repositories.SessionRepository;
+import com.hoatv.exam.integrity.security.UserContext;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -40,8 +43,61 @@ class ExamServiceTest {
     @Mock
     private QuestionBankRepository questionBankRepository;
 
+    @Mock
+    private SessionRepository sessionRepository;
+
     @InjectMocks
     private ExamService examService;
+
+    @Test
+    void publicationChangesStudentExamListing() {
+        Exam exam = new Exam();
+        exam.setId("exam-1");
+        exam.setTitle("Math");
+        exam.setStatus(Exam.ExamStatus.DRAFT);
+        when(examRepository.findById("exam-1")).thenReturn(java.util.Optional.of(exam));
+        when(examRepository.save(org.mockito.ArgumentMatchers.any(Exam.class)))
+            .thenAnswer(invocation -> invocation.getArgument(0));
+        when(examRepository.findByStatus(Exam.ExamStatus.ACTIVE))
+            .thenAnswer(invocation -> exam.getStatus() == Exam.ExamStatus.ACTIVE ? List.of(exam) : List.of());
+
+        assertThat(examService.listActive(null)).isEmpty();
+        examService.updatePublication("exam-1", true);
+        assertThat(examService.listActive(null)).extracting(ExamDTO::id).containsExactly("exam-1");
+        examService.updatePublication("exam-1", false);
+        assertThat(examService.listActive(null)).isEmpty();
+    }
+
+    @Test
+    void publicationRejectsUnknownExam() {
+        when(examRepository.findById("missing")).thenReturn(java.util.Optional.empty());
+        assertThatThrownBy(() -> examService.updatePublication("missing", true))
+            .isInstanceOf(EntityNotFoundException.class);
+    }
+
+    @Test
+    void unpublishedExamIsVisibleOnlyToStudentWithExistingSession() {
+        Exam exam = new Exam();
+        exam.setId("exam-1");
+        exam.setStatus(Exam.ExamStatus.DRAFT);
+        when(examRepository.findById("exam-1")).thenReturn(java.util.Optional.of(exam));
+        UserContext.setStudent(true);
+        UserContext.setUsername("student-1");
+        try {
+            assertThat(examService.getFullExam("exam-1")).isEmpty();
+
+            ExamSession session = new ExamSession();
+            session.setExamId("exam-1");
+            when(sessionRepository.findFirstByStudentIdAndStatus("student-1", ExamSession.SessionStatus.ACTIVE))
+                .thenReturn(java.util.Optional.of(session));
+            assertThat(examService.getFullExam("exam-1")).isPresent();
+
+            session.setExamId("different-exam");
+            assertThat(examService.getFullExam("exam-1")).isEmpty();
+        } finally {
+            UserContext.clear();
+        }
+    }
 
     @Test
     void createFromBankSkipsQuestionsAlreadyUsedInOtherExams() {

@@ -6,6 +6,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   Skeleton,
   Button,
+  Card,
   Input,
   EmptyState,
   ConfirmationDialog,
@@ -22,6 +23,7 @@ import {
   useExam,
   useCreateExamFromBank,
   useDeleteExam,
+  useSetExamPublication,
   useSyncExamQuestions,
   useUpdateExamQuestionsFromBank,
 } from '../hooks/useExams';
@@ -84,6 +86,7 @@ const TeacherManDashboardPage: React.FC = () => {
   const { data: previewExam, isLoading: isPreviewLoading } = useExam(previewExamId);
   const createFromBank = useCreateExamFromBank();
   const deleteExam = useDeleteExam();
+  const setExamPublication = useSetExamPublication();
   const updateExamQuestions = useUpdateExamQuestionsFromBank();
   const syncExamQuestions = useSyncExamQuestions();
   const importExamMutation = useMutation({
@@ -144,6 +147,17 @@ const TeacherManDashboardPage: React.FC = () => {
         toast.error(e.message || 'Failed to delete exam.');
       },
     });
+  };
+
+  const handlePublication = (exam: ExamDTO) => {
+    const published = exam.status !== 'ACTIVE';
+    setExamPublication.mutate(
+      { examId: exam.id, published },
+      {
+        onSuccess: () => toast.success(published ? 'Exam published.' : 'Exam unpublished.'),
+        onError: (error: Error) => toast.error(error.message || 'Failed to update exam publication.'),
+      },
+    );
   };
 
   const openManageQuestions = async (examId: string) => {
@@ -319,27 +333,44 @@ const TeacherManDashboardPage: React.FC = () => {
           ? Array.from({ length: 6 }).map((_, index) => <Skeleton key={index} height={220} />)
           : exams && exams.length > 0 && visibleExams.length > 0
             ? visibleExams.map((exam) => (
-                <ExamIntegrityExamCard
+                <Card
                   key={exam.id}
-                  examId={exam.id}
-                  title={exam.title}
-                  durationSeconds={exam.durationSeconds}
-                  questionCount={exam.questionCount}
-                  totalPoints={exam.totalPoints}
-                  tags={exam.tags}
-                  status={exam.status}
-                  onPreview={() => {
-                    setPreviewQuestionIndex(0);
-                    setPreviewExamId(exam.id);
-                  }}
-                  onManageQuestions={openManageQuestions}
-                  isUpdatingQuestions={updateExamQuestions.isPending || isManageExamLoading}
-                  onSyncQuestions={handleOpenSyncDialog}
-                  isSyncingQuestions={syncExamQuestions.isPending && syncTarget?.id === exam.id}
-                  onExport={() => handleExportExam(exam.id, exam.title)}
-                  isExporting={exportExamMutation.isPending}
-                  onDelete={() => setDeleteTarget({ id: exam.id, title: exam.title })}
-                />
+                  role="group"
+                  aria-label={exam.title}
+                  padding="none"
+                  className="flex flex-col overflow-hidden"
+                >
+                  <ExamIntegrityExamCard
+                    className="flex-1 rounded-none border-0 shadow-none hover:shadow-none"
+                    examId={exam.id}
+                    title={exam.title}
+                    durationSeconds={exam.durationSeconds}
+                    questionCount={exam.questionCount}
+                    totalPoints={exam.totalPoints}
+                    tags={exam.tags}
+                    status={exam.status}
+                    onPreview={() => {
+                      setPreviewQuestionIndex(0);
+                      setPreviewExamId(exam.id);
+                    }}
+                    onManageQuestions={openManageQuestions}
+                    isUpdatingQuestions={updateExamQuestions.isPending || isManageExamLoading}
+                    onSyncQuestions={handleOpenSyncDialog}
+                    isSyncingQuestions={syncExamQuestions.isPending && syncTarget?.id === exam.id}
+                    onExport={() => handleExportExam(exam.id, exam.title)}
+                    isExporting={exportExamMutation.isPending}
+                    onDelete={() => setDeleteTarget({ id: exam.id, title: exam.title })}
+                  />
+                  <Button
+                    className="m-3 self-end"
+                    variant="secondary"
+                    size="sm"
+                    disabled={setExamPublication.isPending}
+                    onClick={() => handlePublication(exam)}
+                  >
+                    {exam.status === 'ACTIVE' ? 'Unpublish' : 'Publish'}
+                  </Button>
+                </Card>
               ))
             : null
       }
