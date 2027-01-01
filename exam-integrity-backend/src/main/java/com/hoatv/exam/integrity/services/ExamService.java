@@ -155,7 +155,7 @@ public class ExamService {
         if (content == null || content.isBlank()) {
             return null;
         }
-        return questionBankRepository.findByContentHash(sha256(content))
+        return questionBankRepository.findMatchingByContentHash(sha256(content), q.getImageData())
             .map(QuestionBankItem::getId)
             .orElse(null);
     }
@@ -617,7 +617,7 @@ public class ExamService {
     private void linkQuestionsToBank(List<Question> questions, String examId, List<String> tags) {
         for (Question q : questions) {
             String hash = sha256(q.getContent());
-            Optional<QuestionBankItem> existing = questionBankRepository.findByContentHash(hash);
+            Optional<QuestionBankItem> existing = questionBankRepository.findMatchingByContentHash(hash, q.getImageData());
             if (existing.isPresent()) {
                 q.setBankItemId(existing.get().getId());
             } else {

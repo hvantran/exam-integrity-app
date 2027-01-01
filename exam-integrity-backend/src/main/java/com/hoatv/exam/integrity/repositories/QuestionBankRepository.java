@@ -8,11 +8,23 @@ import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.data.mongodb.repository.Query;
 import org.springframework.stereotype.Repository;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 @Repository
 public interface QuestionBankRepository extends MongoRepository<QuestionBankItem, String> {
-    Optional<QuestionBankItem> findByContentHash(String contentHash);
+    List<QuestionBankItem> findAllByContentHash(String contentHash);
+
+    default Optional<QuestionBankItem> findMatchingByContentHash(String contentHash, String imageData) {
+        String normalizedImage = normalizeImage(imageData);
+        return findAllByContentHash(contentHash).stream()
+            .filter(item -> Objects.equals(normalizeImage(item.getImageData()), normalizedImage))
+            .findFirst();
+    }
+
+    private static String normalizeImage(String imageData) {
+        return imageData == null || imageData.isBlank() ? null : imageData;
+    }
     Page<QuestionBankItem> findByType(Question.QuestionType type, Pageable pageable);
     Page<QuestionBankItem> findByTagsIn(List<String> tags, Pageable pageable);
     Page<QuestionBankItem> findByTypeAndTagsIn(Question.QuestionType type, List<String> tags, Pageable pageable);
