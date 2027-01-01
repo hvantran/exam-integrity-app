@@ -251,7 +251,7 @@ public class ExamDraftService {
 
         examRepository.save(exam);
 
-        // Copy questions to bank (dedup by SHA-256)
+        // Copy questions to bank, matching content and image.
         copyToQuestionBank(questions, exam.getId(), exam.getTags());
         examRepository.save(exam);
 
@@ -313,7 +313,7 @@ public class ExamDraftService {
     private void copyToQuestionBank(List<Question> questions, String examId, List<String> tags) {
         for (Question q : questions) {
             String hash = sha256(q.getContent());
-            Optional<QuestionBankItem> existing = bankRepository.findByContentHash(hash);
+            Optional<QuestionBankItem> existing = bankRepository.findMatchingByContentHash(hash, q.getImageData());
             if (existing.isPresent()) {
                 q.setBankItemId(existing.get().getId());
                 continue;
