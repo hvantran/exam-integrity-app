@@ -71,6 +71,7 @@ public class ExamSession {
         private String answer;
         /** Structured answers for sub-questions when the prompt is split in the UI. */
         private List<AnswerPartRecord> answerParts = new ArrayList<>();
+        private PictureDrawing pictureDrawing;
         /** True when student used "Flag for Review" button. */
         private boolean flaggedForReview;
         /** Wall-clock time when this answer was last saved. */
@@ -81,6 +82,9 @@ public class ExamSession {
 
         public List<AnswerPartRecord> getAnswerParts() { return answerParts; }
         public void setAnswerParts(List<AnswerPartRecord> answerParts) { this.answerParts = answerParts; }
+
+        public PictureDrawing getPictureDrawing() { return pictureDrawing; }
+        public void setPictureDrawing(PictureDrawing pictureDrawing) { this.pictureDrawing = pictureDrawing; }
 
         public boolean isFlaggedForReview() { return flaggedForReview; }
         public void setFlaggedForReview(boolean flaggedForReview) { this.flaggedForReview = flaggedForReview; }

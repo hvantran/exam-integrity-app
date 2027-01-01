@@ -48,6 +48,8 @@ public class Question {
     /** Base64-encoded image data (Data URI) for question image, optional. */
     private String imageData;
 
+    private boolean coloringEnabled;
+
     /**
      * Reference to the source QuestionBankItem id this question was created from.
      * Null for questions ingested directly from PDFs (not from bank).
@@ -94,6 +96,9 @@ public class Question {
 
     public String getImageData() { return imageData; }
     public void setImageData(String imageData) { this.imageData = imageData; }
+
+    public boolean isColoringEnabled() { return coloringEnabled; }
+    public void setColoringEnabled(boolean coloringEnabled) { this.coloringEnabled = coloringEnabled; }
 
     public String getBankItemId() { return bankItemId; }
     public void setBankItemId(String bankItemId) { this.bankItemId = bankItemId; }

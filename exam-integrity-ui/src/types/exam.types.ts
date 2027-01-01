@@ -55,6 +55,7 @@ export interface DraftQuestionDTO {
   ocrConfidence?: number;
   parserConfidence: number;
   imageData?: string; // Optional Base64 Data URI for the question image
+  coloringEnabled?: boolean;
   pageNumber?: number;
   parserWarnings?: string[];
   reviewStatus: 'PENDING' | 'APPROVED' | 'CORRECTED' | 'EXCLUDED';
@@ -107,6 +108,7 @@ export interface DraftQuestionEditCommand {
   correctAnswer?: string;
   rubric?: RubricDTO;
   imageData?: string; // Optional Base64 Data URI for the question image
+  coloringEnabled?: boolean;
   reviewStatus?: 'APPROVED' | 'CORRECTED' | 'EXCLUDED';
   teacherNotes?: string;
 }

@@ -1,5 +1,7 @@
 package com.hoatv.exam.integrity.services;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hoatv.exam.integrity.domain.Exam;
 import com.hoatv.exam.integrity.domain.ExamSession;
 import com.hoatv.exam.integrity.domain.Question;
@@ -48,6 +50,36 @@ class ExamServiceTest {
 
     @InjectMocks
     private ExamService examService;
+
+    @Test
+    void importedColoringQuestionRetainsItsSetting() throws Exception {
+        ObjectMapper mapper = new ObjectMapper().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+        ExamImportPayload payload = mapper.readValue("""
+            {"title":"Exam","durationSeconds":600,"questions":[
+              {"content":"Color","type":"ESSAY_SHORT","imageData":"image","coloringEnabled":true}
+            ]}
+            """, ExamImportPayload.class);
+        when(questionBankRepository.save(org.mockito.ArgumentMatchers.any(QuestionBankItem.class)))
+            .thenAnswer(invocation -> invocation.getArgument(0));
+        examService.importFromJson(payload);
+        ArgumentCaptor<Exam> saved = ArgumentCaptor.forClass(Exam.class);
+        verify(examRepository).save(saved.capture());
+        assertThat(saved.getValue().getQuestions().get(0).isColoringEnabled()).isTrue();
+    }
+
+    @Test
+    void exportedColoringQuestionRetainsItsSetting() {
+        Question question = new Question();
+        question.setContent("Color");
+        question.setType(Question.QuestionType.ESSAY_SHORT);
+        question.setImageData("image");
+        question.setColoringEnabled(true);
+        Exam exam = new Exam();
+        exam.setQuestions(List.of(question));
+        when(examRepository.findById("exam")).thenReturn(java.util.Optional.of(exam));
+        assertThat(new ObjectMapper().valueToTree(examService.exportToJson("exam"))
+            .path("questions").get(0).path("coloringEnabled").asBoolean()).isTrue();
+    }
 
     @Test
     void publicationChangesStudentExamListing() {

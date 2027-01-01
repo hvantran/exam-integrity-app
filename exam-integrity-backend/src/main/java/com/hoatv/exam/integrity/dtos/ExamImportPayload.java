@@ -14,6 +14,12 @@ public record ExamImportPayload(
         Double points,
         List<String> options,
         String correctAnswer,
-        String imageData
-    ) {}
+        String imageData,
+        Boolean coloringEnabled
+    ) {
+        public ImportedQuestion(String content, String type, Double points, List<String> options,
+                                String correctAnswer, String imageData) {
+            this(content, type, points, options, correctAnswer, imageData, null);
+        }
+    }
 }

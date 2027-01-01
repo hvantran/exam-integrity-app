@@ -1,7 +1,10 @@
 package com.hoatv.exam.integrity.services;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hoatv.exam.integrity.domain.Exam;
 import com.hoatv.exam.integrity.domain.ExamSession;
+import com.hoatv.exam.integrity.domain.PictureDrawing;
+import com.hoatv.exam.integrity.domain.Question;
 import com.hoatv.exam.integrity.domain.Score;
 import com.hoatv.exam.integrity.dtos.SessionResultSummaryDTO;
 import com.hoatv.exam.integrity.repositories.ExamRepository;
@@ -40,6 +43,54 @@ class SessionReviewServiceTest {
 
     @InjectMocks
     private SessionReviewService sessionReviewService;
+
+    @Test
+    void reviewIncludesSubmittedDrawingAndOriginalImage() {
+        ExamSession session = new ExamSession();
+        session.setId("session");
+        session.setExamId("exam");
+        ExamSession.AnswerRecord answer = new ExamSession.AnswerRecord();
+        answer.setPictureDrawing(new PictureDrawing(List.of(new PictureDrawing.Stroke(
+            "#ff0000", 0.01, List.of(new PictureDrawing.Point(0.25, 0.75))))));
+        session.getAnswers().put("question", answer);
+        Question question = new Question();
+        question.setId("question");
+        question.setType(Question.QuestionType.ESSAY_SHORT);
+        question.setImageData("image");
+        question.setColoringEnabled(true);
+        Exam exam = new Exam();
+        exam.setQuestions(List.of(question));
+        Score score = new Score();
+        score.setQuestionId("question");
+        score.setQuestionType("ESSAY_SHORT");
+        score.setStatus(Score.ScoreStatus.PENDING_ESSAY);
+        when(sessionRepository.findById("session")).thenReturn(Optional.of(session));
+        when(examRepository.findById("exam")).thenReturn(Optional.of(exam));
+        when(scoreRepository.findBySessionId("session")).thenReturn(List.of(score));
+
+        var result = new ObjectMapper().valueToTree(
+            sessionReviewService.getReviewDashboard("session").orElseThrow());
+        var reviewed = result.path("scores").get(0);
+        assertThat(reviewed.path("questionImageData").asText()).isEqualTo("image");
+        assertThat(reviewed.path("pictureDrawing").path("strokes").get(0)
+            .path("color").asText()).isEqualTo("#ff0000");
+    }
+
+    @Test
+    void drawingOnlyAnswerCountsAsAnswered() {
+        ExamSession session = new ExamSession();
+        session.setId("session");
+        session.setStudentId("student");
+        ExamSession.AnswerRecord answer = new ExamSession.AnswerRecord();
+        answer.setPictureDrawing(new PictureDrawing(List.of(new PictureDrawing.Stroke(
+            "#ff0000", 0.01, List.of(new PictureDrawing.Point(0.25, 0.75))))));
+        session.getAnswers().put("question", answer);
+        when(scoreRepository.findBySessionId("session")).thenReturn(List.of());
+
+        sessionReviewService.recordSessionScoreToProfile(session);
+
+        verify(userProfileService).recordSessionCompletion("student", "session", 0, 1);
+    }
 
     @Test
     void getTeacherScoringQueueIncludesForceSubmittedSessionsWithPendingEssayScores() {

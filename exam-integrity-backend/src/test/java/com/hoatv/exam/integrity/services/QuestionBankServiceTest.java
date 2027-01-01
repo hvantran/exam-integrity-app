@@ -33,7 +33,7 @@ class QuestionBankServiceTest {
         when(bankRepository.findAllByContentHash(anyString())).thenReturn(List.of(existing));
         when(bankRepository.save(any(QuestionBankItem.class))).thenAnswer(invocation -> invocation.getArgument(0));
         DraftQuestionEditCommand command = new DraftQuestionEditCommand(
-            "Identify the shape", "MCQ", 1, List.of("A", "B"), "A", null, null, null, "image-b");
+            "Identify the shape", "MCQ", 1, List.of("A", "B"), "A", null, null, null, "image-b", null);
 
         assertThat(service.addQuestion(command).imageData()).isEqualTo("image-b");
     }
@@ -44,7 +44,7 @@ class QuestionBankServiceTest {
         existing.setImageData("image-a");
         when(bankRepository.findAllByContentHash(anyString())).thenReturn(List.of(existing));
         DraftQuestionEditCommand command = new DraftQuestionEditCommand(
-            "Identify the shape", "MCQ", 1, List.of("A", "B"), "A", null, null, null, "image-a");
+            "Identify the shape", "MCQ", 1, List.of("A", "B"), "A", null, null, null, "image-a", null);
 
         assertThatThrownBy(() -> service.addQuestion(command)).isInstanceOf(DuplicateResourceException.class);
     }

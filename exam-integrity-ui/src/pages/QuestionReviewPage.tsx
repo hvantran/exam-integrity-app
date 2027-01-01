@@ -1,5 +1,5 @@
 /** FE-18: Teacher question review page */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { Alert } from '@mui/material';
@@ -69,6 +69,8 @@ const QuestionReviewPage: React.FC = () => {
   const [correctAnswerInput, setCorrectAnswerInput] = useState('');
   const [pendingCorrectAnswers, setPendingCorrectAnswers] = useState<Record<string, string>>({});
   const [pendingQuestionImages, setPendingQuestionImages] = useState<Record<string, string>>({});
+  const [pendingColoring, setPendingColoring] = useState<Record<string, boolean>>({});
+  const coloringSave = useRef<Promise<boolean> | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const navigate = useNavigate();
   const { logout, displayName } = useAuth();
@@ -161,6 +163,16 @@ const QuestionReviewPage: React.FC = () => {
     });
   }, [currentQ?.id, currentQ?.imageData, pendingQuestionImages]);
 
+  useEffect(() => {
+    if (!currentQ || pendingColoring[currentQ.id] === undefined
+        || pendingColoring[currentQ.id] !== (currentQ.coloringEnabled ?? false)) return;
+    setPendingColoring((prev) => {
+      const next = { ...prev };
+      delete next[currentQ.id];
+      return next;
+    });
+  }, [currentQ?.id, currentQ?.coloringEnabled, pendingColoring]);
+
   const handleDelete = () => {
     if (!currentQ) return;
     removeQuestion.mutate(currentQ.id, {
@@ -230,6 +242,7 @@ const QuestionReviewPage: React.FC = () => {
 
   const handleQuestionImageUpload = async (file: File) => {
     if (!currentQ) return;
+    if (coloringSave.current && !(await coloringSave.current)) return;
 
     try {
       setSaveError(null);
@@ -255,6 +268,7 @@ const QuestionReviewPage: React.FC = () => {
 
   const handleQuestionImageRemove = async () => {
     if (!currentQ) return;
+    if (coloringSave.current && !(await coloringSave.current)) return;
 
     setSaveError(null);
     setPendingQuestionImages((prev) => ({
@@ -270,13 +284,39 @@ const QuestionReviewPage: React.FC = () => {
           reviewStatus: 'CORRECTED',
         },
       });
+      setPendingColoring((prev) => ({ ...prev, [currentQ.id]: false }));
     } catch {
       setSaveError('Unable to remove image. Please try again.');
     }
   };
 
+  const handleColoringEnabledChange = (enabled: boolean) => {
+    if (!currentQ || coloringSave.current) return;
+    const questionId = currentQ.id;
+    setSaveError(null);
+    setPendingColoring((prev) => ({ ...prev, [questionId]: enabled }));
+    const save = editQuestion.mutateAsync({
+      questionId,
+      cmd: { coloringEnabled: enabled, reviewStatus: 'CORRECTED' },
+    }).then(() => true, () => {
+      setPendingColoring((prev) => {
+        const next = { ...prev };
+        delete next[questionId];
+        return next;
+      });
+      setSaveError('Unable to save picture coloring. Please try again.');
+      return false;
+    }).finally(() => {
+      coloringSave.current = null;
+    });
+    coloringSave.current = save;
+  };
+
   const handlePublishNavigation = async () => {
     setSaveError(null);
+    if (coloringSave.current && !(await coloringSave.current)) {
+      return;
+    }
     let hasPersistFailure = false;
 
     // Persist any unanswered buffered MCQ selections before opening verification.
@@ -425,7 +465,10 @@ const QuestionReviewPage: React.FC = () => {
           >
             {currentQ ? (
               <QuestionDisplay
-                question={currentQ}
+                question={{
+                  ...currentQ,
+                  coloringEnabled: pendingColoring[currentQ.id] ?? currentQ.coloringEnabled,
+                }}
                 index={currentIdx}
                 questionScore={scoreInput}
                 onQuestionScoreChange={setScoreInput}
@@ -433,6 +476,7 @@ const QuestionReviewPage: React.FC = () => {
                 questionImageData={displayImageData}
                 onQuestionImageUpload={handleQuestionImageUpload}
                 onQuestionImageRemove={handleQuestionImageRemove}
+                onColoringEnabledChange={handleColoringEnabledChange}
                 selectedCorrectAnswer={correctAnswerInput}
                 onCorrectAnswerChange={handleCorrectAnswerChange}
                 onCorrectAnswerBlur={handleCorrectAnswerBlur}

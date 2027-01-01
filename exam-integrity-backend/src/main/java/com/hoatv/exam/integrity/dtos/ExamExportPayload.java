@@ -15,6 +15,7 @@ public record ExamExportPayload(
         double points,
         List<String> options,
         String correctAnswer,
-        String imageData
+        String imageData,
+        boolean coloringEnabled
     ) {}
 }

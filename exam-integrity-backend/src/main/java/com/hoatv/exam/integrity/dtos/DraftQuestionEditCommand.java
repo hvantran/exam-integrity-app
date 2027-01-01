@@ -15,5 +15,6 @@ public record DraftQuestionEditCommand(
     RubricDTO rubric,
     String reviewStatus,   // APPROVED | CORRECTED | EXCLUDED
     String teacherNotes,
-    String imageData
+    String imageData,
+    Boolean coloringEnabled
 ) {}
