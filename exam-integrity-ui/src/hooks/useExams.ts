@@ -65,6 +65,19 @@ export function useDeleteExam() {
   });
 }
 
+export function useSetExamPublication() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ examId, published }: { examId: string; published: boolean }) =>
+      examService.setPublication(examId, published),
+    onSuccess: (_result, { examId }) => {
+      qc.invalidateQueries({ queryKey: ['exams'] });
+      qc.invalidateQueries({ queryKey: ['teacher-exams'] });
+      qc.invalidateQueries({ queryKey: ['exam', examId] });
+    },
+  });
+}
+
 export function useTagList() {
   return useQuery({
     queryKey: ['exam-tags'],

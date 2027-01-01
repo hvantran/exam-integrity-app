@@ -21,6 +21,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.hoatv.fwk.common.exceptions.DuplicateResourceException;
+import com.hoatv.fwk.common.exceptions.InvalidArgumentException;
 import java.util.List;
 import java.util.Optional;
 
@@ -78,6 +79,7 @@ class SessionServiceTest {
     void studentWithGrade1CannotStartExamForGrade4() {
         Exam exam = new Exam();
         exam.setId("exam-4");
+        exam.setStatus(Exam.ExamStatus.ACTIVE);
         exam.setTitle("Grade 4 Science");
         exam.setTags(List.of("science", "grade 4"));
 
@@ -99,6 +101,7 @@ class SessionServiceTest {
     void studentWithGrade4CanStartExamForGrade4() {
         Exam exam = new Exam();
         exam.setId("exam-4");
+        exam.setStatus(Exam.ExamStatus.ACTIVE);
         exam.setTitle("Grade 4 Science");
         exam.setDurationSeconds(1800);
         exam.setTags(List.of("science", "grade 4"));
@@ -128,6 +131,7 @@ class SessionServiceTest {
     void cannotStartNewExamWhenAnotherExamSessionIsActive() {
         Exam exam2 = new Exam();
         exam2.setId("exam-2");
+        exam2.setStatus(Exam.ExamStatus.ACTIVE);
         exam2.setTitle("Grade 4 Math");
         exam2.setDurationSeconds(1800);
         when(examRepository.findById("exam-2")).thenReturn(Optional.of(exam2));
@@ -153,6 +157,7 @@ class SessionServiceTest {
     void cannotStartSameExamWhenSessionIsAlreadyActive() {
         Exam exam1 = new Exam();
         exam1.setId("exam-1");
+        exam1.setStatus(Exam.ExamStatus.ACTIVE);
         exam1.setTitle("Grade 4 Science");
         exam1.setDurationSeconds(1800);
         when(examRepository.findById("exam-1")).thenReturn(Optional.of(exam1));
@@ -172,6 +177,20 @@ class SessionServiceTest {
         assertThatThrownBy(() -> sessionService.createSession("exam-1", "student1"))
                 .isInstanceOf(DuplicateResourceException.class)
                 .hasMessage("Student already has an active session for this exam");
+    }
+
+    @Test
+    void cannotStartAnUnpublishedExam() {
+        Exam exam = new Exam();
+        exam.setId("exam-draft");
+        exam.setStatus(Exam.ExamStatus.DRAFT);
+        when(examRepository.findById("exam-draft")).thenReturn(Optional.of(exam));
+        org.mockito.Mockito.lenient().when(redisTemplate.opsForValue()).thenReturn(mock(ValueOperations.class));
+        org.mockito.Mockito.lenient().when(redisTemplate.opsForSet()).thenReturn(mock(SetOperations.class));
+
+        assertThatThrownBy(() -> sessionService.createSession("exam-draft", "student1"))
+                .isInstanceOf(InvalidArgumentException.class);
+        verify(sessionRepository, org.mockito.Mockito.never()).save(any(ExamSession.class));
     }
 }
 

@@ -22,6 +22,7 @@ import {
   useExam,
   useCreateExamFromBank,
   useDeleteExam,
+  useSetExamPublication,
   useSyncExamQuestions,
   useUpdateExamQuestionsFromBank,
 } from '../hooks/useExams';
@@ -84,6 +85,7 @@ const TeacherManDashboardPage: React.FC = () => {
   const { data: previewExam, isLoading: isPreviewLoading } = useExam(previewExamId);
   const createFromBank = useCreateExamFromBank();
   const deleteExam = useDeleteExam();
+  const setExamPublication = useSetExamPublication();
   const updateExamQuestions = useUpdateExamQuestionsFromBank();
   const syncExamQuestions = useSyncExamQuestions();
   const importExamMutation = useMutation({
@@ -144,6 +146,17 @@ const TeacherManDashboardPage: React.FC = () => {
         toast.error(e.message || 'Failed to delete exam.');
       },
     });
+  };
+
+  const handlePublication = (exam: ExamDTO) => {
+    const published = exam.status !== 'ACTIVE';
+    setExamPublication.mutate(
+      { examId: exam.id, published },
+      {
+        onSuccess: () => toast.success(published ? 'Exam published.' : 'Exam unpublished.'),
+        onError: (error: Error) => toast.error(error.message || 'Failed to update exam publication.'),
+      },
+    );
   };
 
   const openManageQuestions = async (examId: string) => {
@@ -338,6 +351,8 @@ const TeacherManDashboardPage: React.FC = () => {
                   isSyncingQuestions={syncExamQuestions.isPending && syncTarget?.id === exam.id}
                   onExport={() => handleExportExam(exam.id, exam.title)}
                   isExporting={exportExamMutation.isPending}
+                  onTogglePublication={() => handlePublication(exam)}
+                  isUpdatingPublication={setExamPublication.isPending}
                   onDelete={() => setDeleteTarget({ id: exam.id, title: exam.title })}
                 />
               ))

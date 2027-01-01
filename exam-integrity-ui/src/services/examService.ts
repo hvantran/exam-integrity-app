@@ -26,6 +26,8 @@ export const examService = {
   },
   getExam: (examId: string): Promise<ExamDTO> =>
     apiClient.get<ExamDTO>(`/api/exams/${examId}`).then((r) => r.data),
+  setPublication: (examId: string, published: boolean): Promise<ExamDTO> =>
+    apiClient.put<ExamDTO>(`/api/exams/${examId}/publication`, { published }).then((r) => r.data),
   createFromBank: (cmd: CreateExamFromBankCommand): Promise<ExamDTO> =>
     apiClient.post<ExamDTO>('/api/exams/from-bank', cmd).then((r) => r.data),
   updateQuestionsFromBank: (

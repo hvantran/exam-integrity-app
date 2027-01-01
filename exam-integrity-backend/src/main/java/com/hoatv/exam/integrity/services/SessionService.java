@@ -60,6 +60,10 @@ public class SessionService {
         Exam exam = examRepository.findById(examId)
             .orElseThrow(() -> new EntityNotFoundException("Exam not found: " + examId));
 
+        if (exam.getStatus() != Exam.ExamStatus.ACTIVE) {
+            throw new InvalidArgumentException("Exam is not published");
+        }
+
         if (com.hoatv.exam.integrity.security.UserContext.isStudent()) {
             Integer studentGrade = com.hoatv.exam.integrity.security.UserContext.getStudentGrade();
             if (studentGrade != null) {

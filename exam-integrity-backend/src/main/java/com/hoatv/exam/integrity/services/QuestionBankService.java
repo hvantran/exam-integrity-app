@@ -114,8 +114,8 @@ public class QuestionBankService {
             throw new InvalidArgumentException("Question content is required");
         }
         String hash = sha256(cmd.content());
-        bankRepository.findByContentHash(hash).ifPresent(existing -> {
-            throw new DuplicateResourceException("A question with identical content already exists in the bank");
+        bankRepository.findMatchingByContentHash(hash, cmd.imageData()).ifPresent(existing -> {
+            throw new DuplicateResourceException("A question with identical content and image already exists in the bank");
         });
         QuestionBankItem item = new QuestionBankItem();
         item.setId(UUID.randomUUID().toString());

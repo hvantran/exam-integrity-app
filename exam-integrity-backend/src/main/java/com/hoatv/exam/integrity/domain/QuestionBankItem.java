@@ -9,7 +9,7 @@ import java.util.List;
 
 /**
  * A reusable question stored in the question bank.
- * Populated from publishDraft (deduped by SHA-256 of content).
+ * Deduplicated by content hash and image data.
  *
  * Collection: question_bank
  */
@@ -20,7 +20,7 @@ public class QuestionBankItem {
     private String id;
 
     @Indexed
-    private String contentHash; // SHA-256 of normalised content for dedup
+    private String contentHash; // SHA-256 of content for candidate lookup
 
     private String content;
 

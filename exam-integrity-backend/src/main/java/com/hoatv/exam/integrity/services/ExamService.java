@@ -1,6 +1,7 @@
 package com.hoatv.exam.integrity.services;
 
 import com.hoatv.exam.integrity.domain.Exam;
+import com.hoatv.exam.integrity.domain.ExamSession;
 import com.hoatv.exam.integrity.domain.Question;
 import com.hoatv.exam.integrity.domain.QuestionBankItem;
 import com.hoatv.exam.integrity.dtos.CreateExamFromBankCommand;
@@ -12,6 +13,8 @@ import com.hoatv.exam.integrity.dtos.SyncExamQuestionsSummaryDTO;
 import com.hoatv.exam.integrity.dtos.UpdateExamQuestionsFromBankCommand;
 import com.hoatv.exam.integrity.repositories.ExamRepository;
 import com.hoatv.exam.integrity.repositories.QuestionBankRepository;
+import com.hoatv.exam.integrity.repositories.SessionRepository;
+import com.hoatv.exam.integrity.security.UserContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -47,10 +50,13 @@ public class ExamService {
 
     private final ExamRepository examRepository;
     private final QuestionBankRepository questionBankRepository;
+    private final SessionRepository sessionRepository;
 
-    public ExamService(ExamRepository examRepository, QuestionBankRepository questionBankRepository) {
+    public ExamService(ExamRepository examRepository, QuestionBankRepository questionBankRepository,
+                       SessionRepository sessionRepository) {
         this.examRepository = examRepository;
         this.questionBankRepository = questionBankRepository;
+        this.sessionRepository = sessionRepository;
     }
 
     public Optional<Exam> findById(String examId) {
@@ -100,8 +106,24 @@ public class ExamService {
             .toList();
     }
 
+    public ExamDTO updatePublication(String examId, boolean published) {
+        Exam exam = examRepository.findById(examId)
+            .orElseThrow(() -> new EntityNotFoundException(EXAM_NOT_FOUND + examId));
+        exam.setStatus(published ? Exam.ExamStatus.ACTIVE : Exam.ExamStatus.DRAFT);
+        return toDTO(examRepository.save(exam));
+    }
+
     public Optional<ExamDTO> getFullExam(String examId) {
-        return examRepository.findById(examId).map(exam -> {
+        return examRepository.findById(examId).filter(exam -> {
+            if (!UserContext.isStudent() || exam.getStatus() == Exam.ExamStatus.ACTIVE) {
+                return true;
+            }
+            String username = UserContext.getUsername();
+            return username != null
+                && sessionRepository.findFirstByStudentIdAndStatus(username, ExamSession.SessionStatus.ACTIVE)
+                    .filter(session -> examId.equals(session.getExamId()))
+                    .isPresent();
+        }).map(exam -> {
             boolean hasBackfilledBankLinks = false;
             List<QuestionSummaryDTO> questions = new ArrayList<>();
             for (Question q : exam.getQuestions()) {
@@ -133,7 +155,7 @@ public class ExamService {
         if (content == null || content.isBlank()) {
             return null;
         }
-        return questionBankRepository.findByContentHash(sha256(content))
+        return questionBankRepository.findMatchingByContentHash(sha256(content), q.getImageData())
             .map(QuestionBankItem::getId)
             .orElse(null);
     }
@@ -602,7 +624,7 @@ public class ExamService {
     private void linkQuestionsToBank(List<Question> questions, String examId, List<String> tags) {
         for (Question q : questions) {
             String hash = sha256(q.getContent());
-            Optional<QuestionBankItem> existing = questionBankRepository.findByContentHash(hash);
+            Optional<QuestionBankItem> existing = questionBankRepository.findMatchingByContentHash(hash, q.getImageData());
             if (existing.isPresent()) {
                 q.setBankItemId(existing.get().getId());
             } else {

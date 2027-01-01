@@ -3,6 +3,7 @@ package com.hoatv.exam.integrity.services;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hoatv.exam.integrity.domain.Exam;
+import com.hoatv.exam.integrity.domain.ExamSession;
 import com.hoatv.exam.integrity.domain.Question;
 import com.hoatv.exam.integrity.domain.QuestionBankItem;
 import com.hoatv.exam.integrity.dtos.CreateExamFromBankCommand;
@@ -12,6 +13,8 @@ import com.hoatv.exam.integrity.dtos.SyncExamQuestionsSummaryDTO;
 import com.hoatv.exam.integrity.dtos.UpdateExamQuestionsFromBankCommand;
 import com.hoatv.exam.integrity.repositories.ExamRepository;
 import com.hoatv.exam.integrity.repositories.QuestionBankRepository;
+import com.hoatv.exam.integrity.repositories.SessionRepository;
+import com.hoatv.exam.integrity.security.UserContext;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -39,8 +42,11 @@ class ExamServiceTest {
     @Mock
     private ExamRepository examRepository;
 
-    @Mock
+    @Mock(answer = org.mockito.Answers.CALLS_REAL_METHODS)
     private QuestionBankRepository questionBankRepository;
+
+    @Mock
+    private SessionRepository sessionRepository;
 
     @InjectMocks
     private ExamService examService;
@@ -73,6 +79,56 @@ class ExamServiceTest {
         when(examRepository.findById("exam")).thenReturn(java.util.Optional.of(exam));
         assertThat(new ObjectMapper().valueToTree(examService.exportToJson("exam"))
             .path("questions").get(0).path("coloringEnabled").asBoolean()).isTrue();
+    }
+
+    @Test
+    void publicationChangesStudentExamListing() {
+        Exam exam = new Exam();
+        exam.setId("exam-1");
+        exam.setTitle("Math");
+        exam.setStatus(Exam.ExamStatus.DRAFT);
+        when(examRepository.findById("exam-1")).thenReturn(java.util.Optional.of(exam));
+        when(examRepository.save(org.mockito.ArgumentMatchers.any(Exam.class)))
+            .thenAnswer(invocation -> invocation.getArgument(0));
+        when(examRepository.findByStatus(Exam.ExamStatus.ACTIVE))
+            .thenAnswer(invocation -> exam.getStatus() == Exam.ExamStatus.ACTIVE ? List.of(exam) : List.of());
+
+        assertThat(examService.listActive(null)).isEmpty();
+        examService.updatePublication("exam-1", true);
+        assertThat(examService.listActive(null)).extracting(ExamDTO::id).containsExactly("exam-1");
+        examService.updatePublication("exam-1", false);
+        assertThat(examService.listActive(null)).isEmpty();
+    }
+
+    @Test
+    void publicationRejectsUnknownExam() {
+        when(examRepository.findById("missing")).thenReturn(java.util.Optional.empty());
+        assertThatThrownBy(() -> examService.updatePublication("missing", true))
+            .isInstanceOf(EntityNotFoundException.class);
+    }
+
+    @Test
+    void unpublishedExamIsVisibleOnlyToStudentWithExistingSession() {
+        Exam exam = new Exam();
+        exam.setId("exam-1");
+        exam.setStatus(Exam.ExamStatus.DRAFT);
+        when(examRepository.findById("exam-1")).thenReturn(java.util.Optional.of(exam));
+        UserContext.setStudent(true);
+        UserContext.setUsername("student-1");
+        try {
+            assertThat(examService.getFullExam("exam-1")).isEmpty();
+
+            ExamSession session = new ExamSession();
+            session.setExamId("exam-1");
+            when(sessionRepository.findFirstByStudentIdAndStatus("student-1", ExamSession.SessionStatus.ACTIVE))
+                .thenReturn(java.util.Optional.of(session));
+            assertThat(examService.getFullExam("exam-1")).isPresent();
+
+            session.setExamId("different-exam");
+            assertThat(examService.getFullExam("exam-1")).isEmpty();
+        } finally {
+            UserContext.clear();
+        }
     }
 
     @Test
@@ -194,8 +250,8 @@ class ExamServiceTest {
 
     @Test
     void importFromJsonCreatesExamWithAllSupportedQuestionTypes() {
-        when(questionBankRepository.findByContentHash(org.mockito.ArgumentMatchers.anyString()))
-            .thenReturn(java.util.Optional.empty());
+        when(questionBankRepository.findAllByContentHash(org.mockito.ArgumentMatchers.anyString()))
+            .thenReturn(List.of());
         when(questionBankRepository.save(org.mockito.ArgumentMatchers.any(QuestionBankItem.class)))
             .thenAnswer(inv -> inv.getArgument(0));
 
@@ -261,7 +317,7 @@ class ExamServiceTest {
         String content = "2 + 2 = ?";
         String hash = sha256(content);
 
-        when(questionBankRepository.findByContentHash(hash)).thenReturn(java.util.Optional.empty());
+        when(questionBankRepository.findAllByContentHash(hash)).thenReturn(List.of());
         when(questionBankRepository.save(org.mockito.ArgumentMatchers.any(QuestionBankItem.class)))
             .thenAnswer(inv -> inv.getArgument(0));
 
@@ -292,8 +348,9 @@ class ExamServiceTest {
         String hash = sha256(content);
         QuestionBankItem existing = questionBankItem("existing-bank-id", Question.QuestionType.ESSAY_SHORT);
         existing.setContentHash(hash);
+        existing.setImageData(" ");
 
-        when(questionBankRepository.findByContentHash(hash)).thenReturn(java.util.Optional.of(existing));
+        when(questionBankRepository.findAllByContentHash(hash)).thenReturn(List.of(existing));
 
         ExamImportPayload payload = new ExamImportPayload(
             "Dedup Test",
@@ -310,6 +367,75 @@ class ExamServiceTest {
         ArgumentCaptor<Exam> examCaptor = ArgumentCaptor.forClass(Exam.class);
         verify(examRepository).save(examCaptor.capture());
         assertThat(examCaptor.getValue().getQuestions().get(0).getBankItemId()).isEqualTo("existing-bank-id");
+    }
+
+    @Test
+    void importFromJsonCreatesBankItemWhenImageDiffers() {
+        String content = "Identify the shape";
+        QuestionBankItem existing = questionBankItem("existing-bank-id", Question.QuestionType.MCQ);
+        existing.setContent(content);
+        existing.setImageData("data:image/png;base64,AAAA");
+        when(questionBankRepository.findAllByContentHash(sha256(content)))
+            .thenReturn(List.of(existing));
+        when(questionBankRepository.save(org.mockito.ArgumentMatchers.any(QuestionBankItem.class)))
+            .thenAnswer(invocation -> invocation.getArgument(0));
+        ExamImportPayload payload = new ExamImportPayload(
+            "Shapes", 1800, List.of(),
+            List.of(new ExamImportPayload.ImportedQuestion(
+                content, "MCQ", null, List.of("A", "B"), "A", "data:image/png;base64,BBBB"))
+        );
+
+        examService.importFromJson(payload);
+
+        ArgumentCaptor<Exam> examCaptor = ArgumentCaptor.forClass(Exam.class);
+        verify(examRepository).save(examCaptor.capture());
+        assertThat(examCaptor.getValue().getQuestions().get(0).getBankItemId())
+            .isNotEqualTo("existing-bank-id");
+    }
+
+    @Test
+    void importFromJsonReusesExistingBankItemWhenImageMatches() {
+        String content = "Identify the shape";
+        String image = "data:image/png;base64,AAAA";
+        QuestionBankItem existing = questionBankItem("matching-bank-id", Question.QuestionType.MCQ);
+        existing.setContent(content);
+        existing.setImageData(image);
+        QuestionBankItem different = questionBankItem("different-bank-id", Question.QuestionType.MCQ);
+        different.setContent(content);
+        different.setImageData("data:image/png;base64,BBBB");
+        when(questionBankRepository.findAllByContentHash(sha256(content)))
+            .thenReturn(List.of(different, existing));
+        ExamImportPayload payload = new ExamImportPayload(
+            "Shapes", 1800, List.of(),
+            List.of(new ExamImportPayload.ImportedQuestion(content, "MCQ", null, List.of("A", "B"), "A", image))
+        );
+
+        examService.importFromJson(payload);
+
+        ArgumentCaptor<Exam> examCaptor = ArgumentCaptor.forClass(Exam.class);
+        verify(examRepository).save(examCaptor.capture());
+        assertThat(examCaptor.getValue().getQuestions().get(0).getBankItemId()).isEqualTo("matching-bank-id");
+    }
+
+    @Test
+    void importFromJsonKeepsImageAndNoImageQuestionsDistinct() {
+        String content = "Identify the shape";
+        QuestionBankItem existing = questionBankItem("image-bank-id", Question.QuestionType.MCQ);
+        existing.setContent(content);
+        existing.setImageData("data:image/png;base64,AAAA");
+        when(questionBankRepository.findAllByContentHash(sha256(content))).thenReturn(List.of(existing));
+        when(questionBankRepository.save(org.mockito.ArgumentMatchers.any(QuestionBankItem.class)))
+            .thenAnswer(invocation -> invocation.getArgument(0));
+        ExamImportPayload payload = new ExamImportPayload(
+            "Shapes", 1800, List.of(),
+            List.of(new ExamImportPayload.ImportedQuestion(content, "MCQ", null, List.of("A", "B"), "A", null))
+        );
+
+        examService.importFromJson(payload);
+
+        ArgumentCaptor<Exam> examCaptor = ArgumentCaptor.forClass(Exam.class);
+        verify(examRepository).save(examCaptor.capture());
+        assertThat(examCaptor.getValue().getQuestions().get(0).getBankItemId()).isNotEqualTo("image-bank-id");
     }
 
     @Test
@@ -395,9 +521,12 @@ class ExamServiceTest {
 
         QuestionBankItem bankItem = questionBankItem("bank-1", Question.QuestionType.MCQ);
         bankItem.setContentHash(hash);
+        QuestionBankItem otherImage = questionBankItem("bank-2", Question.QuestionType.MCQ);
+        otherImage.setContentHash(hash);
+        otherImage.setImageData("data:image/png;base64,AAAA");
 
         when(examRepository.findById("exam-1")).thenReturn(java.util.Optional.of(exam));
-        when(questionBankRepository.findByContentHash(hash)).thenReturn(java.util.Optional.of(bankItem));
+        when(questionBankRepository.findAllByContentHash(hash)).thenReturn(List.of(otherImage, bankItem));
 
         ExamDTO full = examService.getFullExam("exam-1").orElseThrow();
 
