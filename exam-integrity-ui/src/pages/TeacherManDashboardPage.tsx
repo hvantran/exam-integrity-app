@@ -6,7 +6,6 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   Skeleton,
   Button,
-  Card,
   Input,
   EmptyState,
   ConfirmationDialog,
@@ -333,44 +332,29 @@ const TeacherManDashboardPage: React.FC = () => {
           ? Array.from({ length: 6 }).map((_, index) => <Skeleton key={index} height={220} />)
           : exams && exams.length > 0 && visibleExams.length > 0
             ? visibleExams.map((exam) => (
-                <Card
+                <ExamIntegrityExamCard
                   key={exam.id}
-                  role="group"
-                  aria-label={exam.title}
-                  padding="none"
-                  className="flex flex-col overflow-hidden"
-                >
-                  <ExamIntegrityExamCard
-                    className="flex-1 rounded-none border-0 shadow-none hover:shadow-none"
-                    examId={exam.id}
-                    title={exam.title}
-                    durationSeconds={exam.durationSeconds}
-                    questionCount={exam.questionCount}
-                    totalPoints={exam.totalPoints}
-                    tags={exam.tags}
-                    status={exam.status}
-                    onPreview={() => {
-                      setPreviewQuestionIndex(0);
-                      setPreviewExamId(exam.id);
-                    }}
-                    onManageQuestions={openManageQuestions}
-                    isUpdatingQuestions={updateExamQuestions.isPending || isManageExamLoading}
-                    onSyncQuestions={handleOpenSyncDialog}
-                    isSyncingQuestions={syncExamQuestions.isPending && syncTarget?.id === exam.id}
-                    onExport={() => handleExportExam(exam.id, exam.title)}
-                    isExporting={exportExamMutation.isPending}
-                    onDelete={() => setDeleteTarget({ id: exam.id, title: exam.title })}
-                  />
-                  <Button
-                    className="m-3 self-end"
-                    variant="secondary"
-                    size="sm"
-                    disabled={setExamPublication.isPending}
-                    onClick={() => handlePublication(exam)}
-                  >
-                    {exam.status === 'ACTIVE' ? 'Unpublish' : 'Publish'}
-                  </Button>
-                </Card>
+                  examId={exam.id}
+                  title={exam.title}
+                  durationSeconds={exam.durationSeconds}
+                  questionCount={exam.questionCount}
+                  totalPoints={exam.totalPoints}
+                  tags={exam.tags}
+                  status={exam.status}
+                  onPreview={() => {
+                    setPreviewQuestionIndex(0);
+                    setPreviewExamId(exam.id);
+                  }}
+                  onManageQuestions={openManageQuestions}
+                  isUpdatingQuestions={updateExamQuestions.isPending || isManageExamLoading}
+                  onSyncQuestions={handleOpenSyncDialog}
+                  isSyncingQuestions={syncExamQuestions.isPending && syncTarget?.id === exam.id}
+                  onExport={() => handleExportExam(exam.id, exam.title)}
+                  isExporting={exportExamMutation.isPending}
+                  onTogglePublication={() => handlePublication(exam)}
+                  isUpdatingPublication={setExamPublication.isPending}
+                  onDelete={() => setDeleteTarget({ id: exam.id, title: exam.title })}
+                />
               ))
             : null
       }
