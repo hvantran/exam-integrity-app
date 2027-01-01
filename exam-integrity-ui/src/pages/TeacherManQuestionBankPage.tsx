@@ -87,6 +87,7 @@ const toEditForm = (q: DraftQuestionDTO): ExamIntegrityQuestionBankEditFormState
     points: q.points ?? DEFAULT_POINTS_BY_TYPE[q.type ?? 'MCQ'],
     tags: q.rubric?.keywords?.join(', ') ?? '',
     imageData: q.imageData ?? '',
+    coloringEnabled: q.coloringEnabled ?? false,
   };
 };
 
@@ -286,6 +287,7 @@ const QuestionBankPage: React.FC = () => {
         correctAnswer: form.type === 'MCQ' ? normalizedCorrectAnswer : undefined,
         rubric: tagList.length ? { keywords: tagList } : undefined,
         imageData: form.imageData || undefined,
+        coloringEnabled: form.coloringEnabled,
       },
     });
   };
@@ -309,6 +311,7 @@ const QuestionBankPage: React.FC = () => {
       correctAnswer: form.type === 'MCQ' ? normalizedCorrectAnswer : undefined,
       rubric: tagList.length ? { keywords: tagList } : undefined,
       imageData: form.imageData || undefined,
+      coloringEnabled: form.coloringEnabled,
       reviewStatus: undefined,
       teacherNotes: undefined,
     } as DraftQuestionEditCommand);
