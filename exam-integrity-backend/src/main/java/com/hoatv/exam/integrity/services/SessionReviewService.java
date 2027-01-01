@@ -318,7 +318,7 @@ public class SessionReviewService {
             correctAnswerDisplay,
             score.getExplanation(),
             score.getScoreBreakdownJson(),
-            question != null && question.isColoringEnabled() ? question.getImageData() : null,
+            question != null ? question.getImageData() : null,
             answer != null ? PictureDrawingMapper.toDto(answer.getPictureDrawing()) : null
         );
     }

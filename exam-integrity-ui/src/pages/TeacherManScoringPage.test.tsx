@@ -176,4 +176,24 @@ describe('TeacherManScoringPage', () => {
       }),
     );
   });
+
+  it('keeps the selected submission when it leaves the pending queue', () => {
+    const { rerender } = render(<TeacherManScoringPage />);
+    expect(useReviewDashboard).toHaveBeenLastCalledWith('session-123');
+
+    (useTeacherScoringQueue as jest.Mock).mockReturnValue({
+      data: [{
+        sessionId: 'session-next',
+        examTitle: 'Next Exam',
+        studentId: 'student-next',
+        pendingEssayCount: 1,
+        totalEarned: 0,
+        totalMax: 10,
+      }],
+      isLoading: false,
+    });
+    rerender(<TeacherManScoringPage />);
+
+    expect(useReviewDashboard).toHaveBeenLastCalledWith('session-123');
+  });
 });

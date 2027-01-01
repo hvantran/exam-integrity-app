@@ -77,6 +77,31 @@ class SessionReviewServiceTest {
     }
 
     @Test
+    void reviewIncludesQuestionImageWhenColoringIsDisabled() {
+        ExamSession session = new ExamSession();
+        session.setId("session");
+        session.setExamId("exam");
+        Question question = new Question();
+        question.setId("question");
+        question.setType(Question.QuestionType.ESSAY_SHORT);
+        question.setImageData("data:image/png;base64,question");
+        question.setColoringEnabled(false);
+        Exam exam = new Exam();
+        exam.setQuestions(List.of(question));
+        Score score = new Score();
+        score.setQuestionId("question");
+        score.setQuestionType("ESSAY_SHORT");
+        score.setStatus(Score.ScoreStatus.PENDING_ESSAY);
+        when(sessionRepository.findById("session")).thenReturn(Optional.of(session));
+        when(examRepository.findById("exam")).thenReturn(Optional.of(exam));
+        when(scoreRepository.findBySessionId("session")).thenReturn(List.of(score));
+
+        var result = sessionReviewService.getReviewDashboard("session").orElseThrow();
+
+        assertThat(result.scores().get(0).questionImageData()).isEqualTo("data:image/png;base64,question");
+    }
+
+    @Test
     void drawingOnlyAnswerCountsAsAnswered() {
         ExamSession session = new ExamSession();
         session.setId("session");

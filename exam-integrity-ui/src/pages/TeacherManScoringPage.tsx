@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
@@ -33,15 +33,28 @@ const TeacherManScoringPage: React.FC = () => {
   const { data: dashboard, isLoading: isLoadingSubmission } = useReviewDashboard(selectedSessionId);
   const teacherScore = useTeacherScore(selectedSessionId);
   const markAllIncorrect = useMarkAllIncorrect(selectedSessionId);
+  const selectedSummary = useRef<(typeof queue)[number]>();
 
   useEffect(() => {
-    if (queue.length === 0) {
-      return;
+    const selected = queue.find((item) => item.sessionId === selectedSessionId);
+    if (selected) {
+      selectedSummary.current = selected;
     }
-    if (!selectedSessionId || !queue.some((item) => item.sessionId === selectedSessionId)) {
+    if (queue.length > 0 && !selectedSessionId) {
       setSelectedSessionId(queue[0].sessionId);
     }
   }, [queue, selectedSessionId]);
+
+  const visibleQueue = selectedSessionId &&
+    !queue.some((item) => item.sessionId === selectedSessionId) &&
+    selectedSummary.current?.sessionId === selectedSessionId
+    ? [{
+        ...selectedSummary.current,
+        pendingEssayCount: 0,
+        totalEarned: dashboard?.totalEarned ?? selectedSummary.current.totalEarned,
+        totalMax: dashboard?.totalMax ?? selectedSummary.current.totalMax,
+      }, ...queue]
+    : queue;
 
   const handleLogout = () => {
     logout();
@@ -112,7 +125,7 @@ const TeacherManScoringPage: React.FC = () => {
       onLogout={handleLogout}
       dockMode={dockMode}
       onDockModeChange={setDockMode}
-      queue={queue}
+      queue={visibleQueue}
       selectedSessionId={selectedSessionId}
       onSelectSession={setSelectedSessionId}
       dashboard={dashboard}
