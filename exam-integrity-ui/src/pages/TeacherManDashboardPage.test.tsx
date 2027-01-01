@@ -57,6 +57,11 @@ function renderDashboard() {
   );
 }
 
+async function findExamCard(title: string) {
+  const heading = await screen.findByRole('heading', { name: title });
+  return heading.closest<HTMLElement>('.group')!;
+}
+
 it('publishes a draft and unpublishes a published exam from their cards', async () => {
   let currentExams = exams.map((exam) => ({ ...exam }));
   (examService.listAllExams as jest.Mock).mockImplementation(async () => currentExams);
@@ -68,11 +73,15 @@ it('publishes a draft and unpublishes a published exam from their cards', async 
   });
   renderDashboard();
 
-  const draft = await screen.findByRole('group', { name: 'Draft exam' });
-  fireEvent.click(within(draft).getByRole('button', { name: 'Publish' }));
+  const draft = await findExamCard('Draft exam');
+  const publishButton = within(draft).getByRole('button', { name: 'Publish' });
+  expect(publishButton.parentElement).toContainElement(
+    within(draft).getByRole('button', { name: 'Delete' }),
+  );
+  fireEvent.click(publishButton);
   await within(draft).findByRole('button', { name: 'Unpublish' });
 
-  const published = screen.getByRole('group', { name: 'Published exam' });
+  const published = await findExamCard('Published exam');
   fireEvent.click(within(published).getByRole('button', { name: 'Unpublish' }));
   await within(published).findByRole('button', { name: 'Publish' });
 });
@@ -82,7 +91,7 @@ it('keeps the previous status and reports a failed publication', async () => {
   (examService.setPublication as jest.Mock).mockRejectedValue(new Error('Server unavailable'));
   renderDashboard();
 
-  const draft = await screen.findByRole('group', { name: 'Draft exam' });
+  const draft = await findExamCard('Draft exam');
   fireEvent.click(within(draft).getByRole('button', { name: 'Publish' }));
 
   await waitFor(() => expect(showError).toHaveBeenCalledWith('Server unavailable'));
