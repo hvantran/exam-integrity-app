@@ -12,6 +12,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -26,6 +28,8 @@ import java.util.List;
 @RequestMapping("/api/exams")
 @Tag(name = "Exam Management", description = "Browse and retrieve published exams (ACTIVE status only)")
 public class ExamController {
+
+    public record PublicationCommand(@NotNull Boolean published) {}
 
     private final ExamService examService;
     private final ObjectMapper objectMapper;
@@ -63,6 +67,14 @@ public class ExamController {
     @GetMapping("/all")
     public ResponseEntity<List<ExamDTO>> listAllExams() {
         return ResponseEntity.ok(examService.listAllExams());
+    }
+
+    @Operation(summary = "Publish or unpublish an exam")
+    @PutMapping("/{examId}/publication")
+    public ResponseEntity<ExamDTO> updatePublication(
+            @PathVariable("examId") String examId,
+            @Valid @RequestBody PublicationCommand command) {
+        return ResponseEntity.ok(examService.updatePublication(examId, command.published()));
     }
 
     @Operation(

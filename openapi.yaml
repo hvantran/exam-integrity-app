@@ -324,6 +324,8 @@ paths:
       description: |
         Returns the full exam document including every question.
         Used when starting a session (the UI must know question count and total points).
+        Students cannot access unpublished exams unless they have an active session
+        for that exam.
         `correctAnswer` and `rubric` are **never** included -- they are only exposed
         in the ReviewDashboard after the student submits.
       parameters:
@@ -335,6 +337,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ExamDTO'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/exams/{examId}/publication:
+    put:
+      tags: [Exam Management]
+      operationId: setExamPublication
+      summary: Publish or unpublish an exam
+      description: |
+        Teacher and admin only. Published exams are visible to eligible students;
+        unpublished exams cannot be used to start a new session. Existing sessions
+        remain available.
+      parameters:
+        - $ref: '#/components/parameters/examId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [published]
+              properties:
+                published:
+                  type: boolean
+      responses:
+        '200':
+          description: Updated exam
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamDTO'
+        '400':
+          description: Missing or invalid publication state
+        '403':
+          description: Teacher or admin role required
         '404':
           $ref: '#/components/responses/NotFound'
 
