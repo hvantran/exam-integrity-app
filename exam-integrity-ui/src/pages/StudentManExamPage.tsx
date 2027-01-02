@@ -1,5 +1,5 @@
 /** FE-14: Student exam-taking page */
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Alert } from '@mui/material';
@@ -23,6 +23,7 @@ import { useExam } from '../hooks/useExams';
 import { useWebSocketTimer } from '../hooks/useWebSocketTimer';
 import { useProctor } from '../hooks/useProctor';
 import { useExamLayoutTheme } from '../hooks/useGradeTheme';
+import { sessionService } from '../services/sessionService';
 import type { AnswerPart } from '../types/exam.types';
 
 const extractFinalComplexResult = (raw: string): string => {
@@ -83,9 +84,22 @@ const ExamPage: React.FC = () => {
   const [answerPartsMap, setAnswerPartsMap] = useState<Record<number, AnswerPart[]>>({});
   const [answeredMap, setAnsweredMap] = useState<Record<number, boolean>>({});
   const [flaggedMap, setFlaggedMap] = useState<Record<number, boolean>>({});
+  const [questionNavigationPending, setQuestionNavigationPending] = useState(false);
+  const questionNavigationInProgress = useRef(false);
 
   const { data: session, isLoading: sessionLoading } = useSession(sessionId);
-  const { data: question, isLoading: questionLoading } = useQuestion(sessionId, currentQuestion);
+  const flaggedNumbers = Object.entries(flaggedMap)
+    .filter(([_, flagged]) => flagged)
+    .map(([num]) => Number(num))
+    .sort((a, b) => a - b);
+  const inReviewFlagged = reviewFlaggedMode && flaggedNumbers.length > 0;
+  const flaggedQuestionNumber = inReviewFlagged
+    ? flaggedNumbers[flaggedReviewIndex]
+    : currentQuestion;
+  const { data: question, isLoading: questionLoading } = useQuestion(
+    sessionId,
+    flaggedQuestionNumber,
+  );
   const { data: exam } = useExam(session?.examId ?? '');
   const saveAnswer = useSaveAnswer(sessionId);
   const submitExam = useSubmitExam(sessionId);
@@ -153,17 +167,23 @@ const ExamPage: React.FC = () => {
     },
   );
 
-  // Compute flagged question numbers
-  const flaggedNumbers = Object.entries(flaggedMap)
-    .filter(([_, flagged]) => flagged)
-    .map(([num]) => Number(num))
-    .sort((a, b) => a - b);
-
-  // If in review flagged mode, show only flagged questions and navigation
-  const inReviewFlagged = reviewFlaggedMode && flaggedNumbers.length > 0;
-  const flaggedQuestionNumber = inReviewFlagged
-    ? flaggedNumbers[flaggedReviewIndex]
-    : currentQuestion;
+  const navigateToQuestion = async (number: number, updateSelection: () => void) => {
+    if (questionNavigationInProgress.current) return;
+    questionNavigationInProgress.current = true;
+    setQuestionNavigationPending(true);
+    try {
+      await queryClient.ensureQueryData({
+        queryKey: ['session', sessionId, 'question', number],
+        queryFn: () => sessionService.getQuestion(sessionId, number),
+      });
+      updateSelection();
+    } catch {
+      toast.error('Failed to load question. Please try again.');
+    } finally {
+      questionNavigationInProgress.current = false;
+      setQuestionNavigationPending(false);
+    }
+  };
 
   return (
     <>
@@ -215,18 +235,43 @@ const ExamPage: React.FC = () => {
                   selectedAnswer={answerMap[flaggedQuestionNumber] || ''}
                   selectedAnswerParts={answerPartsMap[flaggedQuestionNumber] ?? []}
                   isFlagged={flaggedMap[flaggedQuestionNumber] ?? false}
-                  onFlag={() => {
-                    const next = !flaggedMap[flaggedQuestionNumber];
-                    setFlaggedMap((m) => ({ ...m, [flaggedQuestionNumber]: next }));
-                    saveAnswer.mutate({
-                      questionId: question.id,
-                      payload: {
-                        answer: answerMap[flaggedQuestionNumber] || '',
-                        answerParts: answerPartsMap[flaggedQuestionNumber] ?? [],
-                        flaggedForReview: next,
-                      },
-                    });
-                  }}
+                  disabled={questionNavigationPending}
+                  onFlag={
+                    questionNavigationPending
+                      ? undefined
+                      : () => {
+                          const next = !flaggedMap[flaggedQuestionNumber];
+                          const updateFlag = () => {
+                            setFlaggedMap((m) => ({ ...m, [flaggedQuestionNumber]: next }));
+                            saveAnswer.mutate({
+                              questionId: question.id,
+                              payload: {
+                                answer: answerMap[flaggedQuestionNumber] || '',
+                                answerParts: answerPartsMap[flaggedQuestionNumber] ?? [],
+                                flaggedForReview: next,
+                              },
+                            });
+                          };
+                          if (inReviewFlagged && !next) {
+                            const remaining = flaggedNumbers.filter(
+                              (number) => number !== flaggedQuestionNumber,
+                            );
+                            if (remaining.length > 0) {
+                              const index = Math.min(flaggedReviewIndex, remaining.length - 1);
+                              void navigateToQuestion(remaining[index], () => {
+                                setFlaggedReviewIndex(index);
+                                updateFlag();
+                              });
+                            } else {
+                              setCurrentQuestion(flaggedQuestionNumber);
+                              setReviewFlaggedMode(false);
+                              updateFlag();
+                            }
+                          } else {
+                            updateFlag();
+                          }
+                        }
+                  }
                   onAnswerChange={(answer: string) => {
                     setAnswerMap((m) => ({ ...m, [flaggedQuestionNumber]: answer }));
                     setAnswerPartsMap((m) => ({ ...m, [flaggedQuestionNumber]: [] }));
@@ -270,11 +315,15 @@ const ExamPage: React.FC = () => {
               <Divider className="my-6" />
 
               <StudentManExamNavigationBar
-                canGoPrev={inReviewFlagged ? flaggedReviewIndex > 0 : flaggedQuestionNumber > 1}
+                canGoPrev={
+                  !questionNavigationPending &&
+                  (inReviewFlagged ? flaggedReviewIndex > 0 : flaggedQuestionNumber > 1)
+                }
                 canGoNext={
-                  inReviewFlagged
+                  !questionNavigationPending &&
+                  (inReviewFlagged
                     ? flaggedReviewIndex < flaggedNumbers.length - 1
-                    : flaggedQuestionNumber < totalQuestions
+                    : flaggedQuestionNumber < totalQuestions)
                 }
                 isLastQuestion={
                   inReviewFlagged
@@ -284,24 +333,34 @@ const ExamPage: React.FC = () => {
                 flaggedCount={flaggedNumbers.length}
                 onPrevious={() => {
                   if (inReviewFlagged) {
-                    setFlaggedReviewIndex((i) => Math.max(0, i - 1));
+                    const index = Math.max(0, flaggedReviewIndex - 1);
+                    void navigateToQuestion(flaggedNumbers[index], () =>
+                      setFlaggedReviewIndex(index),
+                    );
                   } else {
-                    setCurrentQuestion((q) => Math.max(1, q - 1));
+                    const number = Math.max(1, currentQuestion - 1);
+                    void navigateToQuestion(number, () => setCurrentQuestion(number));
                   }
                 }}
                 onNext={() => {
                   if (inReviewFlagged) {
-                    setFlaggedReviewIndex((i) => Math.min(flaggedNumbers.length - 1, i + 1));
+                    const index = Math.min(flaggedNumbers.length - 1, flaggedReviewIndex + 1);
+                    void navigateToQuestion(flaggedNumbers[index], () =>
+                      setFlaggedReviewIndex(index),
+                    );
                   } else {
-                    setCurrentQuestion((q) => Math.min(totalQuestions, q + 1));
+                    const number = Math.min(totalQuestions, currentQuestion + 1);
+                    void navigateToQuestion(number, () => setCurrentQuestion(number));
                   }
                 }}
                 onSubmit={() => setShowSubmitModal(true)}
                 onReviewFlagged={
-                  !inReviewFlagged && flaggedNumbers.length > 0
+                  !questionNavigationPending && !inReviewFlagged && flaggedNumbers.length > 0
                     ? () => {
-                        setReviewFlaggedMode(true);
-                        setFlaggedReviewIndex(0);
+                        void navigateToQuestion(flaggedNumbers[0], () => {
+                          setReviewFlaggedMode(true);
+                          setFlaggedReviewIndex(0);
+                        });
                       }
                     : undefined
                 }
@@ -321,9 +380,10 @@ const ExamPage: React.FC = () => {
                 onSelectQuestion={(qNum) => {
                   if (inReviewFlagged) {
                     const fIdx = flaggedNumbers.indexOf(qNum);
-                    if (fIdx !== -1) setFlaggedReviewIndex(fIdx);
+                    if (fIdx !== -1)
+                      void navigateToQuestion(qNum, () => setFlaggedReviewIndex(fIdx));
                   } else {
-                    setCurrentQuestion(qNum);
+                    void navigateToQuestion(qNum, () => setCurrentQuestion(qNum));
                   }
                 }}
               />
@@ -335,9 +395,9 @@ const ExamPage: React.FC = () => {
               onJumpTo={(q) => {
                 if (inReviewFlagged) {
                   const idx = flaggedNumbers.indexOf(q);
-                  if (idx !== -1) setFlaggedReviewIndex(idx);
+                  if (idx !== -1) void navigateToQuestion(q, () => setFlaggedReviewIndex(idx));
                 } else {
-                  setCurrentQuestion(q);
+                  void navigateToQuestion(q, () => setCurrentQuestion(q));
                 }
               }}
             />
