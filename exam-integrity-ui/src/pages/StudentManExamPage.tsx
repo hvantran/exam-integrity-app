@@ -23,6 +23,7 @@ import { useExam } from '../hooks/useExams';
 import { useWebSocketTimer } from '../hooks/useWebSocketTimer';
 import { useProctor } from '../hooks/useProctor';
 import { useExamLayoutTheme } from '../hooks/useGradeTheme';
+import { sessionService } from '../services/sessionService';
 import type { AnswerPart, AnswerPayload } from '../types/exam.types';
 
 type AnswerDraft = { questionId: string; payload: AnswerPayload };
@@ -82,6 +83,8 @@ const ExamPage: React.FC = () => {
   const forceSubmitted = useRef(false);
   const submitting = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [questionNavigationPending, setQuestionNavigationPending] = useState(false);
+  const questionNavigationInProgress = useRef(false);
 
   const flaggedMap: Record<number, boolean> = {};
   const answeredMap: Record<number, boolean> = {};
@@ -211,7 +214,7 @@ const ExamPage: React.FC = () => {
   };
 
   const retryAndSubmit = () => {
-    if (submitting.current || forceSubmitted.current) return;
+    if (submitting.current || forceSubmitted.current || questionNavigationInProgress.current) return;
     failedDrafts.current.forEach((number) => {
       const draft = dirtyDrafts.current.get(number);
       if (draft) queueSave(number, draft);
@@ -260,6 +263,23 @@ const ExamPage: React.FC = () => {
     },
   );
 
+  const navigateToQuestion = async (number: number, updateSelection: () => void) => {
+    if (questionNavigationInProgress.current || submitting.current || forceSubmitted.current) return;
+    questionNavigationInProgress.current = true;
+    setQuestionNavigationPending(true);
+    try {
+      await queryClient.ensureQueryData({
+        queryKey: ['session', sessionId, 'question', number],
+        queryFn: () => sessionService.getQuestion(sessionId, number),
+      });
+      if (!forceSubmitted.current) updateSelection();
+    } catch {
+      if (!forceSubmitted.current) toast.error('Failed to load question. Please try again.');
+    } finally {
+      questionNavigationInProgress.current = false;
+      setQuestionNavigationPending(false);
+    }
+  };
   return (
     <>
       <StudentManExamLayout
@@ -310,11 +330,33 @@ const ExamPage: React.FC = () => {
                   selectedAnswer={drafts[flaggedQuestionNumber]?.payload.answer ?? ''}
                   selectedAnswerParts={drafts[flaggedQuestionNumber]?.payload.answerParts ?? []}
                   isFlagged={flaggedMap[flaggedQuestionNumber] ?? false}
-                  disabled={isSubmitting}
-                  onFlag={() => {
-                    const next = !flaggedMap[flaggedQuestionNumber];
-                    updateDraft({ flaggedForReview: next });
-                  }}
+                  disabled={questionNavigationPending || isSubmitting}
+                  onFlag={
+                    questionNavigationPending || isSubmitting
+                      ? undefined
+                      : () => {
+                          const next = !flaggedMap[flaggedQuestionNumber];
+                          const updateFlag = () => updateDraft({ flaggedForReview: next });
+                          if (inReviewFlagged && !next) {
+                            const remaining = flaggedNumbers.filter(
+                              (number) => number !== flaggedQuestionNumber,
+                            );
+                            if (remaining.length > 0) {
+                              const index = Math.min(activeFlaggedIndex, remaining.length - 1);
+                              void navigateToQuestion(remaining[index], () => {
+                                setFlaggedReviewIndex(index);
+                                updateFlag();
+                              });
+                            } else {
+                              setCurrentQuestion(flaggedQuestionNumber);
+                              setReviewFlaggedMode(false);
+                              updateFlag();
+                            }
+                          } else {
+                            updateFlag();
+                          }
+                        }
+                  }
                   onAnswerChange={(answer: string) => {
                     updateDraft({ answer, answerParts: [] });
                   }}
@@ -337,11 +379,15 @@ const ExamPage: React.FC = () => {
               <Divider className="my-6" />
 
               <StudentManExamNavigationBar
-                canGoPrev={inReviewFlagged ? activeFlaggedIndex > 0 : flaggedQuestionNumber > 1}
+                canGoPrev={
+                  !questionNavigationPending && !isSubmitting &&
+                  (inReviewFlagged ? activeFlaggedIndex > 0 : flaggedQuestionNumber > 1)
+                }
                 canGoNext={
-                  inReviewFlagged
+                  !questionNavigationPending && !isSubmitting &&
+                  (inReviewFlagged
                     ? activeFlaggedIndex < flaggedNumbers.length - 1
-                    : flaggedQuestionNumber < totalQuestions
+                    : flaggedQuestionNumber < totalQuestions)
                 }
                 isLastQuestion={
                   inReviewFlagged
@@ -351,26 +397,38 @@ const ExamPage: React.FC = () => {
                 flaggedCount={flaggedNumbers.length}
                 onPrevious={() => {
                   if (inReviewFlagged) {
-                    setFlaggedReviewIndex(Math.max(0, activeFlaggedIndex - 1));
+                    const index = Math.max(0, activeFlaggedIndex - 1);
+                    void navigateToQuestion(flaggedNumbers[index], () =>
+                      setFlaggedReviewIndex(index),
+                    );
                   } else {
-                    setCurrentQuestion((q) => Math.max(1, q - 1));
+                    const number = Math.max(1, currentQuestion - 1);
+                    void navigateToQuestion(number, () => setCurrentQuestion(number));
                   }
                 }}
                 onNext={() => {
                   if (inReviewFlagged) {
-                    setFlaggedReviewIndex(
-                      Math.min(flaggedNumbers.length - 1, activeFlaggedIndex + 1),
+                    const index = Math.min(flaggedNumbers.length - 1, activeFlaggedIndex + 1);
+                    void navigateToQuestion(flaggedNumbers[index], () =>
+                      setFlaggedReviewIndex(index),
                     );
                   } else {
-                    setCurrentQuestion((q) => Math.min(totalQuestions, q + 1));
+                    const number = Math.min(totalQuestions, currentQuestion + 1);
+                    void navigateToQuestion(number, () => setCurrentQuestion(number));
                   }
                 }}
-                onSubmit={() => setShowSubmitModal(true)}
+                onSubmit={() => {
+                  if (!questionNavigationInProgress.current && !submitting.current) {
+                    setShowSubmitModal(true);
+                  }
+                }}
                 onReviewFlagged={
-                  !inReviewFlagged && flaggedNumbers.length > 0
+                  !questionNavigationPending && !isSubmitting && !inReviewFlagged && flaggedNumbers.length > 0
                     ? () => {
-                        setReviewFlaggedMode(true);
-                        setFlaggedReviewIndex(0);
+                        void navigateToQuestion(flaggedNumbers[0], () => {
+                          setReviewFlaggedMode(true);
+                          setFlaggedReviewIndex(0);
+                        });
                       }
                     : undefined
                 }
@@ -390,9 +448,10 @@ const ExamPage: React.FC = () => {
                 onSelectQuestion={(qNum) => {
                   if (inReviewFlagged) {
                     const fIdx = flaggedNumbers.indexOf(qNum);
-                    if (fIdx !== -1) setFlaggedReviewIndex(fIdx);
+                    if (fIdx !== -1)
+                      void navigateToQuestion(qNum, () => setFlaggedReviewIndex(fIdx));
                   } else {
-                    setCurrentQuestion(qNum);
+                    void navigateToQuestion(qNum, () => setCurrentQuestion(qNum));
                   }
                 }}
               />
@@ -404,9 +463,9 @@ const ExamPage: React.FC = () => {
               onJumpTo={(q) => {
                 if (inReviewFlagged) {
                   const idx = flaggedNumbers.indexOf(q);
-                  if (idx !== -1) setFlaggedReviewIndex(idx);
+                  if (idx !== -1) void navigateToQuestion(q, () => setFlaggedReviewIndex(idx));
                 } else {
-                  setCurrentQuestion(q);
+                  void navigateToQuestion(q, () => setCurrentQuestion(q));
                 }
               }}
             />
