@@ -179,6 +179,42 @@ describe('TeacherManScoringPage', () => {
     );
   });
 
+  it('shows a submitted drawing without editing tools', () => {
+    (useReviewDashboard as jest.Mock).mockReturnValue({
+      data: {
+        sessionId: 'session-123',
+        totalEarned: 0,
+        totalMax: 5,
+        finalScore10: 0,
+        scores: [
+          {
+            questionId: 'q-essay-1',
+            questionNumber: 1,
+            questionText: 'Color the picture',
+            questionType: 'ESSAY_SHORT',
+            earnedPoints: 0,
+            maxPoints: 5,
+            studentAnswer: '',
+            status: 'SELF_GRADE_REQUIRED',
+            questionImageData: 'data:image/png;base64,abc',
+            pictureDrawing: {
+              strokes: [{ color: '#ef4444', width: 0.01, points: [{ x: 0.5, y: 0.5 }] }],
+            },
+          },
+        ],
+      },
+      isLoading: false,
+    });
+    render(<TeacherManScoringPage />);
+    expect(screen.getByAltText('Question')).toHaveAttribute('src', 'data:image/png;base64,abc');
+    expect(
+      screen.getByLabelText('Submitted picture coloring').querySelector('circle'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('toolbar', { name: 'Picture coloring tools' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('keeps the selected submission when it leaves the pending queue', () => {
     const { rerender } = render(<TeacherManScoringPage />);
     expect(useReviewDashboard).toHaveBeenLastCalledWith('session-123');

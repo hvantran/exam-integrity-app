@@ -1,5 +1,5 @@
 /** FE-14: Student exam-taking page */
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Alert } from '@mui/material';
@@ -23,7 +23,9 @@ import { useExam } from '../hooks/useExams';
 import { useWebSocketTimer } from '../hooks/useWebSocketTimer';
 import { useProctor } from '../hooks/useProctor';
 import { useExamLayoutTheme } from '../hooks/useGradeTheme';
-import type { AnswerPart } from '../types/exam.types';
+import type { AnswerPart, AnswerPayload } from '../types/exam.types';
+
+type AnswerDraft = { questionId: string; payload: AnswerPayload };
 
 const extractFinalComplexResult = (raw: string): string => {
   const equalsLines = raw
@@ -54,12 +56,6 @@ const toPersistedPartAnswer = (answer: string, _prompt: string): string => {
   return answer.trim();
 };
 
-const hasAnswerPartsContent = (
-  parts: AnswerPart[],
-  promptsByKey: Record<string, string>,
-): boolean =>
-  parts.some((part) => toPersistedPartAnswer(part.answer, promptsByKey[part.key] ?? '').length > 0);
-
 const serializeAnswerParts = (parts: AnswerPart[], promptsByKey: Record<string, string>): string =>
   parts
     .map((part) => ({
@@ -78,19 +74,46 @@ const ExamPage: React.FC = () => {
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [reviewFlaggedMode, setReviewFlaggedMode] = useState(false);
   const [flaggedReviewIndex, setFlaggedReviewIndex] = useState(0);
-  // Store answers per question number
-  const [answerMap, setAnswerMap] = useState<Record<number, string>>({});
-  const [answerPartsMap, setAnswerPartsMap] = useState<Record<number, AnswerPart[]>>({});
-  const [answeredMap, setAnsweredMap] = useState<Record<number, boolean>>({});
-  const [flaggedMap, setFlaggedMap] = useState<Record<number, boolean>>({});
+  const [drafts, setDrafts] = useState<Record<number, AnswerDraft>>({});
+  const draftsRef = useRef<Record<number, AnswerDraft>>({});
+  const pendingSaves = useRef(Promise.resolve());
+  const dirtyDrafts = useRef(new Map<number, AnswerDraft>());
+  const failedDrafts = useRef(new Set<number>());
+  const forceSubmitted = useRef(false);
+  const submitting = useRef(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const flaggedMap: Record<number, boolean> = {};
+  const answeredMap: Record<number, boolean> = {};
+  Object.entries(drafts).forEach(([number, { payload }]) => {
+    flaggedMap[Number(number)] = payload.flaggedForReview;
+    answeredMap[Number(number)] = Boolean(
+      payload.answer.trim() ||
+      payload.answerParts?.some((part) => part.answer.trim()) ||
+      payload.pictureDrawing?.strokes.length,
+    );
+  });
+  const flaggedNumbers = Object.entries(flaggedMap)
+    .filter(([_, flagged]) => flagged)
+    .map(([num]) => Number(num))
+    .sort((a, b) => a - b);
+  const inReviewFlagged = reviewFlaggedMode && flaggedNumbers.length > 0;
+  const activeFlaggedIndex = Math.min(flaggedReviewIndex, Math.max(0, flaggedNumbers.length - 1));
+  const flaggedQuestionNumber = inReviewFlagged
+    ? flaggedNumbers[activeFlaggedIndex]
+    : currentQuestion;
 
   const { data: session, isLoading: sessionLoading } = useSession(sessionId);
-  const { data: question, isLoading: questionLoading } = useQuestion(sessionId, currentQuestion);
+  const { data: question, isLoading: questionLoading } = useQuestion(
+    sessionId,
+    flaggedQuestionNumber,
+  );
   const { data: exam } = useExam(session?.examId ?? '');
   const saveAnswer = useSaveAnswer(sessionId);
   const submitExam = useSubmitExam(sessionId);
 
   const handleForceSubmit = useCallback(() => {
+    forceSubmitted.current = true;
     queryClient.invalidateQueries({ queryKey: ['student-results'] });
     queryClient.invalidateQueries({ queryKey: ['session', sessionId] });
     navigate('/my-exams', { replace: true });
@@ -107,10 +130,94 @@ const ExamPage: React.FC = () => {
 
   useEffect(() => {
     if (session?.status === 'FORCE_SUBMITTED') {
+      forceSubmitted.current = true;
       queryClient.invalidateQueries({ queryKey: ['student-results'] });
       navigate('/my-exams', { replace: true });
     }
   }, [navigate, queryClient, session?.status]);
+
+  useEffect(() => {
+    if (!question || draftsRef.current[flaggedQuestionNumber]) return;
+    const saved = question.savedAnswer;
+    const draft: AnswerDraft = {
+      questionId: question.id,
+      payload: {
+        answer: saved?.answer ?? '',
+        answerParts: saved?.answerParts ?? [],
+        flaggedForReview: saved?.flaggedForReview ?? false,
+        pictureDrawing: saved?.pictureDrawing ?? undefined,
+      },
+    };
+    draftsRef.current = { ...draftsRef.current, [flaggedQuestionNumber]: draft };
+    setDrafts(draftsRef.current);
+  }, [flaggedQuestionNumber, question]);
+
+  const queueSave = (number: number, draft: AnswerDraft) => {
+    dirtyDrafts.current.set(number, draft);
+    failedDrafts.current.delete(number);
+    pendingSaves.current = pendingSaves.current.then(async () => {
+      if (forceSubmitted.current) return;
+      try {
+        await saveAnswer.mutateAsync(draft);
+        if (dirtyDrafts.current.get(number) === draft) dirtyDrafts.current.delete(number);
+      } catch {
+        if (dirtyDrafts.current.get(number) === draft) failedDrafts.current.add(number);
+        if (!forceSubmitted.current) {
+          toast.error('Answer could not be saved. Your work is still here; try submitting again.');
+        }
+      }
+    });
+  };
+
+  const updateDraft = (changes: Partial<AnswerPayload>) => {
+    if (!question || submitting.current || forceSubmitted.current) return;
+    const existing = draftsRef.current[flaggedQuestionNumber];
+    const draft: AnswerDraft = {
+      questionId: question.id,
+      payload: {
+        answer: existing?.payload.answer ?? '',
+        answerParts: existing?.payload.answerParts ?? [],
+        flaggedForReview: existing?.payload.flaggedForReview ?? false,
+        pictureDrawing: existing?.payload.pictureDrawing,
+        ...changes,
+      },
+    };
+    draftsRef.current = { ...draftsRef.current, [flaggedQuestionNumber]: draft };
+    setDrafts(draftsRef.current);
+    queueSave(flaggedQuestionNumber, draft);
+  };
+
+  const submitWhenSaved = async () => {
+    if (submitting.current || forceSubmitted.current) return;
+    submitting.current = true;
+    setIsSubmitting(true);
+    await pendingSaves.current;
+    if (forceSubmitted.current) return;
+    if (dirtyDrafts.current.size > 0) {
+      toast.error('Some answers are not saved. Submit again to retry.');
+      submitting.current = false;
+      setIsSubmitting(false);
+      return;
+    }
+    submitExam.mutate(undefined, {
+      onSuccess: () => toast.success('Exam submitted successfully.'),
+      onError: (e: Error) => {
+        submitting.current = false;
+        setIsSubmitting(false);
+        toast.error(e.message || 'Failed to submit exam.');
+      },
+    });
+    setShowSubmitModal(false);
+  };
+
+  const retryAndSubmit = () => {
+    if (submitting.current || forceSubmitted.current) return;
+    failedDrafts.current.forEach((number) => {
+      const draft = dirtyDrafts.current.get(number);
+      if (draft) queueSave(number, draft);
+    });
+    void submitWhenSaved();
+  };
 
   if (sessionLoading) {
     return (
@@ -152,18 +259,6 @@ const ExamPage: React.FC = () => {
       };
     },
   );
-
-  // Compute flagged question numbers
-  const flaggedNumbers = Object.entries(flaggedMap)
-    .filter(([_, flagged]) => flagged)
-    .map(([num]) => Number(num))
-    .sort((a, b) => a - b);
-
-  // If in review flagged mode, show only flagged questions and navigation
-  const inReviewFlagged = reviewFlaggedMode && flaggedNumbers.length > 0;
-  const flaggedQuestionNumber = inReviewFlagged
-    ? flaggedNumbers[flaggedReviewIndex]
-    : currentQuestion;
 
   return (
     <>
@@ -212,86 +307,60 @@ const ExamPage: React.FC = () => {
                   questionType={question.type}
                   options={mappedOptions}
                   questionParts={question.questionParts}
-                  selectedAnswer={answerMap[flaggedQuestionNumber] || ''}
-                  selectedAnswerParts={answerPartsMap[flaggedQuestionNumber] ?? []}
+                  selectedAnswer={drafts[flaggedQuestionNumber]?.payload.answer ?? ''}
+                  selectedAnswerParts={drafts[flaggedQuestionNumber]?.payload.answerParts ?? []}
                   isFlagged={flaggedMap[flaggedQuestionNumber] ?? false}
+                  disabled={isSubmitting}
                   onFlag={() => {
                     const next = !flaggedMap[flaggedQuestionNumber];
-                    setFlaggedMap((m) => ({ ...m, [flaggedQuestionNumber]: next }));
-                    saveAnswer.mutate({
-                      questionId: question.id,
-                      payload: {
-                        answer: answerMap[flaggedQuestionNumber] || '',
-                        answerParts: answerPartsMap[flaggedQuestionNumber] ?? [],
-                        flaggedForReview: next,
-                      },
-                    });
+                    updateDraft({ flaggedForReview: next });
                   }}
                   onAnswerChange={(answer: string) => {
-                    setAnswerMap((m) => ({ ...m, [flaggedQuestionNumber]: answer }));
-                    setAnswerPartsMap((m) => ({ ...m, [flaggedQuestionNumber]: [] }));
-                    setAnsweredMap((m) => ({
-                      ...m,
-                      [flaggedQuestionNumber]: answer.trim().length > 0,
-                    }));
-                    saveAnswer.mutate({
-                      questionId: question.id,
-                      payload: {
-                        answer,
-                        answerParts: [],
-                        flaggedForReview: flaggedMap[flaggedQuestionNumber] ?? false,
-                      },
-                    });
+                    updateDraft({ answer, answerParts: [] });
                   }}
                   onAnswerPartsChange={(parts: AnswerPart[]) => {
                     const promptsByKey = Object.fromEntries(
                       (question.questionParts ?? []).map((part) => [part.key, part.prompt]),
                     );
                     const serialized = serializeAnswerParts(parts, promptsByKey);
-                    setAnswerPartsMap((m) => ({ ...m, [flaggedQuestionNumber]: parts }));
-                    setAnswerMap((m) => ({ ...m, [flaggedQuestionNumber]: serialized }));
-                    setAnsweredMap((m) => ({
-                      ...m,
-                      [flaggedQuestionNumber]: hasAnswerPartsContent(parts, promptsByKey),
-                    }));
-                    saveAnswer.mutate({
-                      questionId: question.id,
-                      payload: {
-                        answer: serialized,
-                        answerParts: parts,
-                        flaggedForReview: flaggedMap[flaggedQuestionNumber] ?? false,
-                      },
-                    });
+                    updateDraft({ answer: serialized, answerParts: parts });
                   }}
                   imageData={question.imageData}
+                  coloringEnabled={question.coloringEnabled}
+                  pictureDrawing={
+                    drafts[flaggedQuestionNumber]?.payload.pictureDrawing ?? { strokes: [] }
+                  }
+                  onPictureDrawingChange={(pictureDrawing) => updateDraft({ pictureDrawing })}
                 />
               ) : null}
 
               <Divider className="my-6" />
 
               <StudentManExamNavigationBar
-                canGoPrev={inReviewFlagged ? flaggedReviewIndex > 0 : flaggedQuestionNumber > 1}
+                canGoPrev={inReviewFlagged ? activeFlaggedIndex > 0 : flaggedQuestionNumber > 1}
                 canGoNext={
                   inReviewFlagged
-                    ? flaggedReviewIndex < flaggedNumbers.length - 1
+                    ? activeFlaggedIndex < flaggedNumbers.length - 1
                     : flaggedQuestionNumber < totalQuestions
                 }
                 isLastQuestion={
                   inReviewFlagged
-                    ? flaggedReviewIndex === flaggedNumbers.length - 1
+                    ? activeFlaggedIndex === flaggedNumbers.length - 1
                     : flaggedQuestionNumber === totalQuestions
                 }
                 flaggedCount={flaggedNumbers.length}
                 onPrevious={() => {
                   if (inReviewFlagged) {
-                    setFlaggedReviewIndex((i) => Math.max(0, i - 1));
+                    setFlaggedReviewIndex(Math.max(0, activeFlaggedIndex - 1));
                   } else {
                     setCurrentQuestion((q) => Math.max(1, q - 1));
                   }
                 }}
                 onNext={() => {
                   if (inReviewFlagged) {
-                    setFlaggedReviewIndex((i) => Math.min(flaggedNumbers.length - 1, i + 1));
+                    setFlaggedReviewIndex(
+                      Math.min(flaggedNumbers.length - 1, activeFlaggedIndex + 1),
+                    );
                   } else {
                     setCurrentQuestion((q) => Math.min(totalQuestions, q + 1));
                   }
@@ -349,13 +418,7 @@ const ExamPage: React.FC = () => {
         answeredCount={answeredCount}
         totalCount={totalQuestions}
         onBack={() => setShowSubmitModal(false)}
-        onFinalSubmit={() => {
-          submitExam.mutate(undefined, {
-            onSuccess: () => toast.success('Exam submitted successfully.'),
-            onError: (e: Error) => toast.error(e.message || 'Failed to submit exam.'),
-          });
-          setShowSubmitModal(false);
-        }}
+        onFinalSubmit={retryAndSubmit}
       />
     </>
   );

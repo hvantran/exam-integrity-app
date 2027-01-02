@@ -1238,6 +1238,17 @@ components:
           type: boolean
           description: True if OCR cut off part of this question
           example: false
+        imageData:
+          type: string
+          nullable: true
+          description: Original question image as a data URI.
+        coloringEnabled:
+          type: boolean
+          description: Whether the student may color the question image.
+        savedAnswer:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/AnswerDTO'
 
     # -- Draft ----------------------------------------------------------------
     ExamDraftSummaryDTO:
@@ -1659,7 +1670,6 @@ components:
 
     AnswerDTO:
       type: object
-      required: [questionId, answer]
       properties:
         questionId:
           type: string
@@ -1679,6 +1689,47 @@ components:
           description: Structured sub-question answers for short essay prompts rendered as separate answer boxes.
           items:
             $ref: '#/components/schemas/AnswerPartDTO'
+        pictureDrawing:
+          nullable: true
+          description: Omit or send null to preserve existing drawing; send empty strokes to clear it.
+          allOf:
+            - $ref: '#/components/schemas/PictureDrawingDTO'
+
+    PictureDrawingDTO:
+      type: object
+      required: [strokes]
+      description: Coordinates and stroke widths are normalized to the image. Maximum 4,000 points across all strokes.
+      properties:
+        strokes:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [color, width, points]
+            properties:
+              color:
+                type: string
+                pattern: '^#[0-9a-fA-F]{6}$'
+              width:
+                type: number
+                minimum: 0
+                exclusiveMinimum: true
+                maximum: 0.1
+              points:
+                type: array
+                minItems: 1
+                items:
+                  type: object
+                  required: [x, y]
+                  properties:
+                    x:
+                      type: number
+                      minimum: 0
+                      maximum: 1
+                    y:
+                      type: number
+                      minimum: 0
+                      maximum: 1
 
     QuestionPartDTO:
       type: object
@@ -1780,6 +1831,13 @@ components:
           type: string
           nullable: true
           example: '{"keywords":0.8}'
+        questionImageData:
+          type: string
+          nullable: true
+        pictureDrawing:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/PictureDrawingDTO'
 
     SessionResultSummaryDTO:
       type: object

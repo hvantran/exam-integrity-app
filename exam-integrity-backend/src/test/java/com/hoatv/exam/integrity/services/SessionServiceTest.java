@@ -8,12 +8,18 @@ import com.hoatv.exam.integrity.dtos.SessionDTO;
 import com.hoatv.exam.integrity.repositories.ExamRepository;
 import com.hoatv.exam.integrity.repositories.SessionRepository;
 import com.hoatv.exam.integrity.security.UserContext;
+import com.mongodb.client.result.UpdateResult;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.mongodb.core.MongoOperations;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.redis.core.SetOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
@@ -47,6 +53,9 @@ class SessionServiceTest {
     @Mock
     private SessionReviewService sessionReviewService;
 
+    @Mock
+    private MongoOperations mongoOperations;
+
     @InjectMocks
     private SessionService sessionService;
 
@@ -73,6 +82,67 @@ class SessionServiceTest {
 
         assertThat(new ObjectMapper().valueToTree(sessionService.getQuestion("session-1", 1))
                 .path("coloringEnabled").asBoolean()).isTrue();
+    }
+
+    @Test
+    void savingTextUpdatesOnlyThatAnswerWhileSessionIsActive() {
+        ExamSession session = new ExamSession();
+        session.setStatus(ExamSession.SessionStatus.ACTIVE);
+        when(sessionRepository.findById("session-1")).thenReturn(Optional.of(session));
+        org.mockito.Mockito.lenient().when(mongoOperations.updateFirst(
+                any(Query.class), any(Update.class), org.mockito.ArgumentMatchers.eq(ExamSession.class)))
+                .thenReturn(UpdateResult.acknowledged(1, 1L, null));
+
+        sessionService.saveAnswer("session-1", "question-1", "Blue", true, null, null);
+
+        ArgumentCaptor<Query> query = ArgumentCaptor.forClass(Query.class);
+        ArgumentCaptor<Update> update = ArgumentCaptor.forClass(Update.class);
+        verify(mongoOperations).updateFirst(query.capture(), update.capture(),
+                org.mockito.ArgumentMatchers.eq(ExamSession.class));
+        assertThat(query.getValue().getQueryObject())
+                .containsEntry("_id", "session-1")
+                .containsEntry("status", ExamSession.SessionStatus.ACTIVE);
+        org.bson.Document changes = update.getValue().getUpdateObject().get("$set", org.bson.Document.class);
+        assertThat(changes).containsEntry("answers.question-1.answer", "Blue");
+        assertThat(changes).doesNotContainKey("answers.question-1.pictureDrawing");
+        verify(sessionRepository, org.mockito.Mockito.never()).save(any(ExamSession.class));
+    }
+
+    @Test
+    void rejectsAnswerWhenSessionIsSubmittedDuringSave() {
+        ExamSession session = new ExamSession();
+        session.setStatus(ExamSession.SessionStatus.ACTIVE);
+        when(sessionRepository.findById("session-1")).thenReturn(Optional.of(session));
+        org.mockito.Mockito.lenient().when(mongoOperations.updateFirst(
+                any(Query.class), any(Update.class), org.mockito.ArgumentMatchers.eq(ExamSession.class)))
+                .thenReturn(UpdateResult.acknowledged(0, 0L, null));
+
+        assertThatThrownBy(() ->
+                sessionService.saveAnswer("session-1", "question-1", "Blue", false, null, null))
+                .isInstanceOf(InvalidArgumentException.class);
+    }
+
+    @Test
+    void submissionScoresTheAnswersCommittedBeforeItsAtomicStatusChange() {
+        ExamSession stale = new ExamSession();
+        stale.setStatus(ExamSession.SessionStatus.ACTIVE);
+        ExamSession submitted = new ExamSession();
+        submitted.setStatus(ExamSession.SessionStatus.SUBMITTED);
+        ExamSession.AnswerRecord answer = new ExamSession.AnswerRecord();
+        answer.setAnswer("Blue");
+        submitted.getAnswers().put("question-1", answer);
+        when(sessionRepository.findById("session-1")).thenReturn(Optional.of(stale));
+        org.mockito.Mockito.lenient().when(mongoOperations.findAndModify(any(Query.class),
+                any(Update.class), any(FindAndModifyOptions.class),
+                org.mockito.ArgumentMatchers.eq(ExamSession.class))).thenReturn(submitted);
+        @SuppressWarnings("unchecked")
+        SetOperations<String, String> setOps = mock(SetOperations.class);
+        when(redisTemplate.opsForSet()).thenReturn(setOps);
+
+        sessionService.submitExam("session-1", false);
+
+        verify(sessionReviewService).initializeScores(submitted);
+        verify(sessionRepository, org.mockito.Mockito.never()).save(any(ExamSession.class));
     }
 
     @Test
