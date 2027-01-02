@@ -162,7 +162,9 @@ describe('TeacherManScoringPage', () => {
     const markAllIncorrectBtn = screen.getByRole('button', { name: /mark all incorrect/i });
     fireEvent.click(markAllIncorrectBtn);
 
-    expect(screen.getByText(/Are you sure you want to mark all student answers/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Are you sure you want to mark all student answers/i),
+    ).toBeInTheDocument();
 
     const buttons = screen.getAllByRole('button', { name: /mark all incorrect/i });
     const dialogConfirmBtn = buttons[buttons.length - 1];
@@ -175,5 +177,27 @@ describe('TeacherManScoringPage', () => {
         onError: expect.any(Function),
       }),
     );
+  });
+
+  it('keeps the selected submission when it leaves the pending queue', () => {
+    const { rerender } = render(<TeacherManScoringPage />);
+    expect(useReviewDashboard).toHaveBeenLastCalledWith('session-123');
+
+    (useTeacherScoringQueue as jest.Mock).mockReturnValue({
+      data: [
+        {
+          sessionId: 'session-next',
+          examTitle: 'Next Exam',
+          studentId: 'student-next',
+          pendingEssayCount: 1,
+          totalEarned: 0,
+          totalMax: 10,
+        },
+      ],
+      isLoading: false,
+    });
+    rerender(<TeacherManScoringPage />);
+
+    expect(useReviewDashboard).toHaveBeenLastCalledWith('session-123');
   });
 });

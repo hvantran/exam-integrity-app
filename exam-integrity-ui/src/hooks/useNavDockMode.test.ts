@@ -38,9 +38,7 @@ describe('useNavDockMode', () => {
 
   it('supports custom storageKey for teacher nav dock mode', () => {
     localStorage.setItem(TEACHER_NAV_DOCK_STORAGE_KEY, 'docked');
-    const { result } = renderHook(() =>
-      useNavDockMode('pinned', TEACHER_NAV_DOCK_STORAGE_KEY)
-    );
+    const { result } = renderHook(() => useNavDockMode('pinned', TEACHER_NAV_DOCK_STORAGE_KEY));
     expect(result.current[0]).toBe('docked');
 
     act(() => {
@@ -52,10 +50,10 @@ describe('useNavDockMode', () => {
 
   it('scopes storageKey by explicit userId and isolates users', () => {
     const { result: user1Result } = renderHook(() =>
-      useNavDockMode('pinned', NAV_DOCK_STORAGE_KEY, 'user1')
+      useNavDockMode('pinned', NAV_DOCK_STORAGE_KEY, 'user1'),
     );
     const { result: user2Result } = renderHook(() =>
-      useNavDockMode('pinned', NAV_DOCK_STORAGE_KEY, 'user2')
+      useNavDockMode('pinned', NAV_DOCK_STORAGE_KEY, 'user2'),
     );
 
     act(() => {
@@ -63,9 +61,7 @@ describe('useNavDockMode', () => {
     });
 
     expect(user1Result.current[0]).toBe('auto-hide');
-    expect(
-      localStorage.getItem('exam_integrity_user1_nav_mode')
-    ).toBe('auto-hide');
+    expect(localStorage.getItem('exam_integrity_user1_nav_mode')).toBe('auto-hide');
     expect(localStorage.getItem('exam_integrity_user2_nav_mode')).toBeNull();
 
     act(() => {
@@ -73,12 +69,7 @@ describe('useNavDockMode', () => {
     });
 
     expect(user2Result.current[0]).toBe('docked');
-    expect(
-      localStorage.getItem('exam_integrity_user2_nav_mode')
-    ).toBe('docked');
-    expect(
-      localStorage.getItem('exam_integrity_user1_nav_mode')
-    ).toBe('auto-hide');
+    expect(localStorage.getItem('exam_integrity_user2_nav_mode')).toBe('docked');
+    expect(localStorage.getItem('exam_integrity_user1_nav_mode')).toBe('auto-hide');
   });
 });
-

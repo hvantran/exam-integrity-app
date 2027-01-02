@@ -1,9 +1,4 @@
-import {
-  getUserStorageKey,
-  getScopedItem,
-  setScopedItem,
-  removeScopedItem,
-} from './storage';
+import { getUserStorageKey, getScopedItem, setScopedItem, removeScopedItem } from './storage';
 
 describe('storage utility', () => {
   beforeEach(() => {
@@ -13,16 +8,16 @@ describe('storage utility', () => {
   describe('getUserStorageKey', () => {
     it('generates user-scoped key with userId', () => {
       expect(getUserStorageKey('override_grade', 'student1')).toBe(
-        'exam_integrity_student1_override_grade'
+        'exam_integrity_student1_override_grade',
       );
       expect(getUserStorageKey('exam_integrity_override_grade', 'student1')).toBe(
-        'exam_integrity_student1_override_grade'
+        'exam_integrity_student1_override_grade',
       );
       expect(getUserStorageKey('exam_integrity_nav_mode', 'teacher_bob')).toBe(
-        'exam_integrity_teacher_bob_nav_mode'
+        'exam_integrity_teacher_bob_nav_mode',
       );
       expect(getUserStorageKey('exam_draft_123', 'author1')).toBe(
-        'exam_integrity_author1_draft_123'
+        'exam_integrity_author1_draft_123',
       );
     });
 
@@ -41,12 +36,12 @@ describe('storage utility', () => {
 
       expect(getScopedItem('pets', 'student_alice')).toBe(JSON.stringify(['dragon']));
       expect(getScopedItem('pets', 'student_bob')).toBe(JSON.stringify(['phoenix']));
-      expect(
-        localStorage.getItem('exam_integrity_student_alice_pets')
-      ).toBe(JSON.stringify(['dragon']));
-      expect(
-        localStorage.getItem('exam_integrity_student_bob_pets')
-      ).toBe(JSON.stringify(['phoenix']));
+      expect(localStorage.getItem('exam_integrity_student_alice_pets')).toBe(
+        JSON.stringify(['dragon']),
+      );
+      expect(localStorage.getItem('exam_integrity_student_bob_pets')).toBe(
+        JSON.stringify(['phoenix']),
+      );
     });
 
     it('migrates legacy unpartitioned key when user accesses it', () => {
@@ -56,9 +51,7 @@ describe('storage utility', () => {
       expect(loaded).toBe('5');
 
       // Migrated to user key and legacy key removed
-      expect(
-        localStorage.getItem('exam_integrity_teacher1_override_grade')
-      ).toBe('5');
+      expect(localStorage.getItem('exam_integrity_teacher1_override_grade')).toBe('5');
       expect(localStorage.getItem('exam_integrity_override_grade')).toBeNull();
     });
 
@@ -69,11 +62,8 @@ describe('storage utility', () => {
       removeScopedItem('override_grade', 'teacher1');
 
       expect(getScopedItem('override_grade', 'teacher1')).toBeNull();
-      expect(
-        localStorage.getItem('exam_integrity_teacher1_override_grade')
-      ).toBeNull();
+      expect(localStorage.getItem('exam_integrity_teacher1_override_grade')).toBeNull();
       expect(localStorage.getItem('exam_integrity_override_grade')).toBeNull();
     });
   });
 });
-

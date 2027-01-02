@@ -61,18 +61,10 @@ jest.mock('@hvantran/ui-component-library', () => {
         <div data-testid="star-count">{starCount}</div>
         <div data-testid="egg-count">{incubatingEggs?.length ?? 0}</div>
         <div data-testid="pet-count">{pets?.length ?? 0}</div>
-        <button
-          type="button"
-          data-testid="mock-equip-pet"
-          onClick={() => onEquipPet?.('pet-1')}
-        >
+        <button type="button" data-testid="mock-equip-pet" onClick={() => onEquipPet?.('pet-1')}>
           Equip Pet
         </button>
-        <button
-          type="button"
-          data-testid="mock-equip-egg"
-          onClick={() => onEquipEgg?.('egg-1')}
-        >
+        <button type="button" data-testid="mock-equip-egg" onClick={() => onEquipEgg?.('egg-1')}>
           Equip Egg
         </button>
         <button
@@ -116,11 +108,7 @@ jest.mock('@hvantran/ui-component-library', () => {
         >
           Strike Egg
         </button>
-        <button
-          type="button"
-          data-testid="mock-nav-shop"
-          onClick={() => onNavigate?.('shop')}
-        >
+        <button type="button" data-testid="mock-nav-shop" onClick={() => onNavigate?.('shop')}>
           Go Shop
         </button>
         <button type="button" data-testid="mock-logout" onClick={() => onLogout?.()}>
@@ -156,7 +144,10 @@ describe('StudentManCollectionPage', () => {
     (hatcheryService.getIncubatorEggs as jest.Mock).mockResolvedValue([]);
     (hatcheryService.getMyPets as jest.Mock).mockResolvedValue([]);
     (hatcheryService.getPetLibrary as jest.Mock).mockResolvedValue([]);
-    (hatcheryService.hatchEgg as jest.Mock).mockResolvedValue({ id: 'pet-new', name: 'Sun Fledgling' });
+    (hatcheryService.hatchEgg as jest.Mock).mockResolvedValue({
+      id: 'pet-new',
+      name: 'Sun Fledgling',
+    });
     (hatcheryService.growPet as jest.Mock).mockResolvedValue({});
     (hatcheryService.strikeEgg as jest.Mock).mockResolvedValue({ id: 'egg-1', crackProgress: 0.5 });
   });
@@ -175,7 +166,14 @@ describe('StudentManCollectionPage', () => {
       { id: 'server-egg-1', name: 'Server Egg', tier: 'dragon', crackProgress: 0.5 },
     ]);
     (hatcheryService.getMyPets as jest.Mock).mockResolvedValue([
-      { id: 'server-pet-1', name: 'Server Pet', species: 'Dragon', level: 2, currentExp: 10, expNeeded: 100 },
+      {
+        id: 'server-pet-1',
+        name: 'Server Pet',
+        species: 'Dragon',
+        level: 2,
+        currentExp: 10,
+        expNeeded: 100,
+      },
     ]);
 
     render(<StudentManCollectionPage />);
@@ -268,4 +266,3 @@ describe('StudentManCollectionPage', () => {
     });
   });
 });
-

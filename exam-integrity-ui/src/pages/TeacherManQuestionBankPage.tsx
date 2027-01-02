@@ -73,9 +73,17 @@ export const serializeOption = (text: string, imageBase64?: string): string => {
 };
 
 const toEditForm = (q: DraftQuestionDTO): ExamIntegrityQuestionBankEditFormState => {
-  const parsed = (q.options && q.options.length > 0 ? q.options : ['', '', '', '']).map(extractOptionParts);
+  const parsed = (q.options && q.options.length > 0 ? q.options : ['', '', '', '']).map(
+    extractOptionParts,
+  );
   const options = [...parsed.map((p) => p.text), '', '', '', ''].slice(0, 4);
-  const optionImages = [...parsed.map((p) => p.imageBase64), undefined, undefined, undefined, undefined].slice(0, 4);
+  const optionImages = [
+    ...parsed.map((p) => p.imageBase64),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+  ].slice(0, 4);
 
   return {
     content: q.content,
@@ -115,7 +123,9 @@ const resolveMcqCorrectAnswerLabel = (
   }
 
   const strippedAnswer = stripOptionPrefix(normalized);
-  const foundIndex = options.findIndex((optionText) => stripOptionPrefix(optionText) === strippedAnswer);
+  const foundIndex = options.findIndex(
+    (optionText) => stripOptionPrefix(optionText) === strippedAnswer,
+  );
   if (foundIndex >= 0 && foundIndex < OPTION_LABELS.length) {
     return OPTION_LABELS[foundIndex];
   }
@@ -382,7 +392,9 @@ const QuestionBankPage: React.FC = () => {
           isLoading={isLoadingMore}
           onLoadMore={() => setPage((p) => p + 1)}
           loader={<ExamIntegrityQuestionBankListLoader />}
-          endMessage={(data?.totalElements ?? 0) > 0 ? <ExamIntegrityQuestionBankEndMessage /> : null}
+          endMessage={
+            (data?.totalElements ?? 0) > 0 ? <ExamIntegrityQuestionBankEndMessage /> : null
+          }
         >
           {sortedQuestions.map((item, i) =>
             editingId === item.id ? (

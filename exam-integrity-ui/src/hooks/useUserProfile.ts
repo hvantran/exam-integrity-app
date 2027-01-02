@@ -18,4 +18,3 @@ export function useStudentProfile(userId?: string) {
 }
 
 export default useUserProfile;
-

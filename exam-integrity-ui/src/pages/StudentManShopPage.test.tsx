@@ -70,7 +70,7 @@ jest.mock('@hvantran/ui-component-library', () => {
                 hatchedPetName: 'Mystery Pet',
                 petElement: 'Cosmic',
                 hatchDurationHours: 8,
-              }
+              },
             )
           }
         >

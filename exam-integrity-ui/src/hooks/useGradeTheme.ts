@@ -60,7 +60,10 @@ export function extractSubjectFromTags(tags?: string[]): ExamSubject {
   return 'general';
 }
 
-export const ELEMENTARY_THEME: Omit<GradeThemeConfig, 'gradeNumber' | 'tier' | 'isElementary' | 'badgeLabel'> = {
+export const ELEMENTARY_THEME: Omit<
+  GradeThemeConfig,
+  'gradeNumber' | 'tier' | 'isElementary' | 'badgeLabel'
+> = {
   brandTitle: 'ExamIntegrity Junior 🌟',
   themeName: 'Sprout UI (Playful Explorer)',
   headerClass:
@@ -76,7 +79,10 @@ export const ELEMENTARY_THEME: Omit<GradeThemeConfig, 'gradeNumber' | 'tier' | '
   containerBgClass: 'min-h-screen bg-[#fffdf7] dark:bg-gray-900 text-slate-900 dark:text-slate-100',
 };
 
-export const MIDDLE_THEME: Omit<GradeThemeConfig, 'gradeNumber' | 'tier' | 'isElementary' | 'badgeLabel'> = {
+export const MIDDLE_THEME: Omit<
+  GradeThemeConfig,
+  'gradeNumber' | 'tier' | 'isElementary' | 'badgeLabel'
+> = {
   brandTitle: 'ExamIntegrity Plus 🎯',
   themeName: 'Balanced Focus',
   headerClass:
@@ -92,7 +98,10 @@ export const MIDDLE_THEME: Omit<GradeThemeConfig, 'gradeNumber' | 'tier' | 'isEl
   containerBgClass: 'min-h-screen bg-slate-50 dark:bg-gray-900 text-slate-900 dark:text-slate-100',
 };
 
-export const HIGH_THEME: Omit<GradeThemeConfig, 'gradeNumber' | 'tier' | 'isElementary' | 'badgeLabel'> = {
+export const HIGH_THEME: Omit<
+  GradeThemeConfig,
+  'gradeNumber' | 'tier' | 'isElementary' | 'badgeLabel'
+> = {
   brandTitle: 'ExamIntegrity',
   themeName: 'Academic Precision',
   headerClass: 'bg-white dark:bg-gray-800 border-b border-slate-200 dark:border-slate-700',
@@ -113,11 +122,7 @@ export function getGradeTheme(gradeNumber: number | null): GradeThemeConfig {
   const badgeLabel = gradeNumber ? `Grade ${gradeNumber}` : tier.toUpperCase();
 
   const base =
-    tier === 'elementary'
-      ? ELEMENTARY_THEME
-      : tier === 'middle'
-        ? MIDDLE_THEME
-        : HIGH_THEME;
+    tier === 'elementary' ? ELEMENTARY_THEME : tier === 'middle' ? MIDDLE_THEME : HIGH_THEME;
 
   return {
     ...base,

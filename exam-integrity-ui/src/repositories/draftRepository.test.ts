@@ -26,9 +26,9 @@ describe('draftRepository', () => {
     expect(cached).toEqual(mockQuestions);
 
     // Stored with user-scoped key
-    expect(
-      localStorage.getItem('exam_integrity_author1_draft_draft-1')
-    ).toBe(JSON.stringify(mockQuestions));
+    expect(localStorage.getItem('exam_integrity_author1_draft_draft-1')).toBe(
+      JSON.stringify(mockQuestions),
+    );
 
     // Other user cannot see this draft
     expect(draftRepository.getDraftCache('draft-1', 'author2')).toBeNull();
@@ -39,18 +39,15 @@ describe('draftRepository', () => {
     draftRepository.clearDraftCache('draft-1', 'author1');
 
     expect(draftRepository.getDraftCache('draft-1', 'author1')).toBeNull();
-    expect(
-      localStorage.getItem('exam_integrity_author1_draft_draft-1')
-    ).toBeNull();
+    expect(localStorage.getItem('exam_integrity_author1_draft_draft-1')).toBeNull();
   });
 
   it('supports unpartitioned legacy caching when userId is not provided', () => {
     draftRepository.saveDraftCache('draft-legacy', mockQuestions);
 
     expect(draftRepository.getDraftCache('draft-legacy')).toEqual(mockQuestions);
-    expect(
-      localStorage.getItem('exam_integrity_draft_draft-legacy')
-    ).toBe(JSON.stringify(mockQuestions));
+    expect(localStorage.getItem('exam_integrity_draft_draft-legacy')).toBe(
+      JSON.stringify(mockQuestions),
+    );
   });
 });
-

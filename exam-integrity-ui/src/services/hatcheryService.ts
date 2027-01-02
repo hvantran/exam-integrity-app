@@ -83,4 +83,3 @@ export const hatcheryService = {
     return res.data;
   },
 };
-

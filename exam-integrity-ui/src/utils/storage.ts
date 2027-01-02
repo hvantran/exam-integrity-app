@@ -101,4 +101,3 @@ export function removeScopedItem(baseKey: string, userId?: string | null): void 
     // Ignore storage errors
   }
 }
-

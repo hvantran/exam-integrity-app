@@ -32,8 +32,13 @@ export function useCreateExamFromBank() {
 export function useUpdateExamQuestionsFromBank() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ examId, selectedQuestionIds }: { examId: string; selectedQuestionIds: string[] }) =>
-      examService.updateQuestionsFromBank(examId, { selectedQuestionIds }),
+    mutationFn: ({
+      examId,
+      selectedQuestionIds,
+    }: {
+      examId: string;
+      selectedQuestionIds: string[];
+    }) => examService.updateQuestionsFromBank(examId, { selectedQuestionIds }),
     onSuccess: (_result, variables) => {
       qc.invalidateQueries({ queryKey: ['exams'] });
       qc.invalidateQueries({ queryKey: ['teacher-exams'] });

@@ -5,7 +5,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@hvantran/ui-component-library';
 import { MemoryRouter } from 'react-router-dom';
 import { questionBankService } from '../services/questionBankService';
-import QuestionBankPage, { extractOptionParts, serializeOption } from './TeacherManQuestionBankPage';
+import QuestionBankPage, {
+  extractOptionParts,
+  serializeOption,
+} from './TeacherManQuestionBankPage';
 
 jest.mock('../context/AuthContext', () => ({
   ...jest.requireActual('../context/AuthContext'),
@@ -44,7 +47,10 @@ describe('TeacherManQuestionBankPage', () => {
 
     beforeEach(() => {
       jest.clearAllMocks();
-      (questionBankService.search as jest.Mock).mockResolvedValue({ content: [question], totalElements: 1 });
+      (questionBankService.search as jest.Mock).mockResolvedValue({
+        content: [question],
+        totalElements: 1,
+      });
       (questionBankService.listTags as jest.Mock).mockResolvedValue([]);
       (questionBankService.update as jest.Mock).mockResolvedValue(question);
       (questionBankService.addQuestion as jest.Mock).mockResolvedValue(question);
@@ -70,30 +76,38 @@ describe('TeacherManQuestionBankPage', () => {
       });
       renderPage();
       fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
-      const checkbox = screen.getByRole('checkbox', { name: 'Enable picture coloring' }) as HTMLInputElement;
+      const checkbox = screen.getByRole('checkbox', {
+        name: 'Enable picture coloring',
+      }) as HTMLInputElement;
       expect(checkbox.checked).toBe(enabled);
       fireEvent.click(checkbox);
       fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
-      await waitFor(() => expect(questionBankService.update).toHaveBeenCalledWith(
-        'question-1',
-        expect.objectContaining({ imageData: question.imageData, coloringEnabled: !enabled }),
-      ));
+      await waitFor(() =>
+        expect(questionBankService.update).toHaveBeenCalledWith(
+          'question-1',
+          expect.objectContaining({ imageData: question.imageData, coloringEnabled: !enabled }),
+        ),
+      );
     });
 
     it('sends the coloring choice when adding a question', async () => {
       renderPage();
       fireEvent.click(await screen.findByRole('button', { name: 'Add Question' }));
       const dialog = within(screen.getByRole('dialog'));
-      fireEvent.change(dialog.getByPlaceholderText('Question Content'), { target: { value: 'Draw a flower' } });
+      fireEvent.change(dialog.getByPlaceholderText('Question Content'), {
+        target: { value: 'Draw a flower' },
+      });
       fireEvent.change(dialog.getAllByRole('combobox')[0], { target: { value: 'ESSAY_LONG' } });
       fireEvent.change(dialog.getByLabelText('Upload Image'), {
         target: { files: [new File(['image'], 'picture.png', { type: 'image/png' })] },
       });
       fireEvent.click(await dialog.findByRole('checkbox', { name: 'Enable picture coloring' }));
       fireEvent.click(dialog.getByRole('button', { name: 'Add Question' }));
-      await waitFor(() => expect(questionBankService.addQuestion).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'ESSAY_LONG', coloringEnabled: true }),
-      ));
+      await waitFor(() =>
+        expect(questionBankService.addQuestion).toHaveBeenCalledWith(
+          expect.objectContaining({ type: 'ESSAY_LONG', coloringEnabled: true }),
+        ),
+      );
     });
   });
 
@@ -123,9 +137,12 @@ describe('TeacherManQuestionBankPage', () => {
 
   it('serializeOption formats option text and image correctly', () => {
     expect(serializeOption('Apple')).toBe('Apple');
-    expect(serializeOption('Apple', 'data:image/png;base64,appleImg')).toBe('Apple data:image/png;base64,appleImg');
-    expect(serializeOption('', 'data:image/png;base64,appleImg')).toBe('data:image/png;base64,appleImg');
+    expect(serializeOption('Apple', 'data:image/png;base64,appleImg')).toBe(
+      'Apple data:image/png;base64,appleImg',
+    );
+    expect(serializeOption('', 'data:image/png;base64,appleImg')).toBe(
+      'data:image/png;base64,appleImg',
+    );
     expect(serializeOption('')).toBe('');
   });
 });
-
