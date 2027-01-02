@@ -154,7 +154,8 @@ const TeacherManDashboardPage: React.FC = () => {
       { examId: exam.id, published },
       {
         onSuccess: () => toast.success(published ? 'Exam published.' : 'Exam unpublished.'),
-        onError: (error: Error) => toast.error(error.message || 'Failed to update exam publication.'),
+        onError: (error: Error) =>
+          toast.error(error.message || 'Failed to update exam publication.'),
       },
     );
   };

@@ -32,10 +32,11 @@ export const profileService = {
   },
 
   getUserProfile: async (userId: string): Promise<UserProfile> => {
-    const response = await apiClient.get<UserProfile>(`/api/profiles/${encodeURIComponent(userId)}`);
+    const response = await apiClient.get<UserProfile>(
+      `/api/profiles/${encodeURIComponent(userId)}`,
+    );
     return response.data;
   },
 };
 
 export default profileService;
-

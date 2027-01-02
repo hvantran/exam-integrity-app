@@ -164,8 +164,12 @@ const QuestionReviewPage: React.FC = () => {
   }, [currentQ?.id, currentQ?.imageData, pendingQuestionImages]);
 
   useEffect(() => {
-    if (!currentQ || pendingColoring[currentQ.id] === undefined
-        || pendingColoring[currentQ.id] !== (currentQ.coloringEnabled ?? false)) return;
+    if (
+      !currentQ ||
+      pendingColoring[currentQ.id] === undefined ||
+      pendingColoring[currentQ.id] !== (currentQ.coloringEnabled ?? false)
+    )
+      return;
     setPendingColoring((prev) => {
       const next = { ...prev };
       delete next[currentQ.id];
@@ -295,20 +299,26 @@ const QuestionReviewPage: React.FC = () => {
     const questionId = currentQ.id;
     setSaveError(null);
     setPendingColoring((prev) => ({ ...prev, [questionId]: enabled }));
-    const save = editQuestion.mutateAsync({
-      questionId,
-      cmd: { coloringEnabled: enabled, reviewStatus: 'CORRECTED' },
-    }).then(() => true, () => {
-      setPendingColoring((prev) => {
-        const next = { ...prev };
-        delete next[questionId];
-        return next;
+    const save = editQuestion
+      .mutateAsync({
+        questionId,
+        cmd: { coloringEnabled: enabled, reviewStatus: 'CORRECTED' },
+      })
+      .then(
+        () => true,
+        () => {
+          setPendingColoring((prev) => {
+            const next = { ...prev };
+            delete next[questionId];
+            return next;
+          });
+          setSaveError('Unable to save picture coloring. Please try again.');
+          return false;
+        },
+      )
+      .finally(() => {
+        coloringSave.current = null;
       });
-      setSaveError('Unable to save picture coloring. Please try again.');
-      return false;
-    }).finally(() => {
-      coloringSave.current = null;
-    });
     coloringSave.current = save;
   };
 

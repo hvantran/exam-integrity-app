@@ -60,4 +60,3 @@ describe('profileService', () => {
     expect(result.stats.totalStars).toBe(20);
   });
 });
-

@@ -16,11 +16,19 @@ jest.mock('../hooks/useDraft', () => ({
   useDraft: () => ({
     data: {
       summary: { originalFilename: 'test.pdf', totalPoints: 1, flaggedQuestionCount: 0 },
-      questions: [{
-        id: 'question-1', questionNumber: 1, content: 'Color the circle',
-        type: 'ESSAY_SHORT', points: 1, imageData: 'data:image/png;base64,abc',
-        parserConfidence: 1, truncated: false, reviewStatus: 'PENDING',
-      }],
+      questions: [
+        {
+          id: 'question-1',
+          questionNumber: 1,
+          content: 'Color the circle',
+          type: 'ESSAY_SHORT',
+          points: 1,
+          imageData: 'data:image/png;base64,abc',
+          parserConfidence: 1,
+          truncated: false,
+          reviewStatus: 'PENDING',
+        },
+      ],
     },
     isLoading: false,
   }),
@@ -49,10 +57,12 @@ it('saves teacher choice to enable coloring on an image question', async () => {
     </QueryClientProvider>,
   );
   fireEvent.click(screen.getByRole('checkbox', { name: /enable picture coloring/i }));
-  await waitFor(() => expect(mockEdit).toHaveBeenCalledWith({
-    questionId: 'question-1',
-    cmd: { coloringEnabled: true, reviewStatus: 'CORRECTED' },
-  }));
+  await waitFor(() =>
+    expect(mockEdit).toHaveBeenCalledWith({
+      questionId: 'question-1',
+      cmd: { coloringEnabled: true, reviewStatus: 'CORRECTED' },
+    }),
+  );
   expect(screen.getByRole('checkbox', { name: /enable picture coloring/i })).toBeChecked();
 });
 
@@ -70,7 +80,12 @@ it('shows a save error and restores the previous choice if saving fails', async 
 
 it('waits for the coloring save before opening publish', async () => {
   let resolveSave: () => void = () => {};
-  mockEdit.mockImplementation(() => new Promise<void>((resolve) => { resolveSave = resolve; }));
+  mockEdit.mockImplementation(
+    () =>
+      new Promise<void>((resolve) => {
+        resolveSave = resolve;
+      }),
+  );
   render(
     <QueryClientProvider client={new QueryClient()}>
       <QuestionReviewPage />
@@ -80,14 +95,19 @@ it('waits for the coloring save before opening publish', async () => {
   fireEvent.click(screen.getByRole('button', { name: /publish exam/i }));
   expect(mockNavigate).not.toHaveBeenCalled();
   resolveSave();
-  await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith(
-    '/teacher/drafts/draft-1/publish', expect.anything(),
-  ));
+  await waitFor(() =>
+    expect(mockNavigate).toHaveBeenCalledWith('/teacher/drafts/draft-1/publish', expect.anything()),
+  );
 });
 
 it('waits for coloring to save before removing the question image', async () => {
   let resolveSave: () => void = () => {};
-  mockEdit.mockImplementationOnce(() => new Promise<void>((resolve) => { resolveSave = resolve; }));
+  mockEdit.mockImplementationOnce(
+    () =>
+      new Promise<void>((resolve) => {
+        resolveSave = resolve;
+      }),
+  );
   mockEdit.mockResolvedValue(undefined);
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -98,7 +118,10 @@ it('waits for coloring to save before removing the question image', async () => 
   fireEvent.click(screen.getByRole('button', { name: /remove image/i }));
   expect(mockEdit).toHaveBeenCalledTimes(1);
   resolveSave();
-  await waitFor(() => expect(mockEdit).toHaveBeenLastCalledWith({
-    questionId: 'question-1', cmd: { imageData: '', reviewStatus: 'CORRECTED' },
-  }));
+  await waitFor(() =>
+    expect(mockEdit).toHaveBeenLastCalledWith({
+      questionId: 'question-1',
+      cmd: { imageData: '', reviewStatus: 'CORRECTED' },
+    }),
+  );
 });

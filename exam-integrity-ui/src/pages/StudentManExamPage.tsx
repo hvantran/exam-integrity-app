@@ -168,147 +168,149 @@ const ExamPage: React.FC = () => {
   return (
     <>
       <StudentManExamLayout
-      headerClass={examLayoutTheme.headerClass}
-      headerSlot={
-        <StudentManExamHeader
-          brandName={examLayoutTheme.brandTitle}
-          remainingSeconds={displayRemaining ?? 0}
-          currentQuestion={flaggedQuestionNumber}
-          totalQuestions={totalQuestions}
-        />
-      }
-      contentSlot={
-        <>
-          <Card
-            className={cn(
-              'w-full p-3 sm:p-6 md:p-8 flex flex-col exam-question-card relative z-10 transition-colors',
-              examLayoutTheme.isElementary
-                ? 'rounded-3xl border-2 border-amber-200/90 bg-white/95 dark:bg-gray-800/95 shadow-[0_4px_0_#cbd5e1]'
-                : 'rounded-2xl border border-gray-200 bg-white dark:bg-gray-800 shadow-sm',
-            )}
-          >
-            {questionLoading ? (
-              <StudentManQuestionPanel
-                questionNumber={flaggedQuestionNumber}
-                questionText=""
-                questionType="MCQ"
-                options={[]}
-                selectedAnswer=""
-                isLoading
-                onAnswerChange={() => {}}
-              />
-            ) : question ? (
-              <StudentManQuestionPanel
-                questionNumber={flaggedQuestionNumber}
-                subject={examLayoutTheme.subject}
-                gradeLevel={
-                  gradeLevelTag ||
-                  (examLayoutTheme.gradeNumber ? `Grade ${examLayoutTheme.gradeNumber}` : undefined)
-                }
-                questionText={question.content}
-                questionStem={question.stem}
-                questionType={question.type}
-                options={mappedOptions}
-                questionParts={question.questionParts}
-                selectedAnswer={answerMap[flaggedQuestionNumber] || ''}
-                selectedAnswerParts={answerPartsMap[flaggedQuestionNumber] ?? []}
-                isFlagged={flaggedMap[flaggedQuestionNumber] ?? false}
-                onFlag={() => {
-                  const next = !flaggedMap[flaggedQuestionNumber];
-                  setFlaggedMap((m) => ({ ...m, [flaggedQuestionNumber]: next }));
-                  saveAnswer.mutate({
-                    questionId: question.id,
-                    payload: {
-                      answer: answerMap[flaggedQuestionNumber] || '',
-                      answerParts: answerPartsMap[flaggedQuestionNumber] ?? [],
-                      flaggedForReview: next,
-                    },
-                  });
-                }}
-                onAnswerChange={(answer: string) => {
-                  setAnswerMap((m) => ({ ...m, [flaggedQuestionNumber]: answer }));
-                  setAnswerPartsMap((m) => ({ ...m, [flaggedQuestionNumber]: [] }));
-                  setAnsweredMap((m) => ({
-                    ...m,
-                    [flaggedQuestionNumber]: answer.trim().length > 0,
-                  }));
-                  saveAnswer.mutate({
-                    questionId: question.id,
-                    payload: {
-                      answer,
-                      answerParts: [],
-                      flaggedForReview: flaggedMap[flaggedQuestionNumber] ?? false,
-                    },
-                  });
-                }}
-                onAnswerPartsChange={(parts: AnswerPart[]) => {
-                  const promptsByKey = Object.fromEntries(
-                    (question.questionParts ?? []).map((part) => [part.key, part.prompt]),
-                  );
-                  const serialized = serializeAnswerParts(parts, promptsByKey);
-                  setAnswerPartsMap((m) => ({ ...m, [flaggedQuestionNumber]: parts }));
-                  setAnswerMap((m) => ({ ...m, [flaggedQuestionNumber]: serialized }));
-                  setAnsweredMap((m) => ({
-                    ...m,
-                    [flaggedQuestionNumber]: hasAnswerPartsContent(parts, promptsByKey),
-                  }));
-                  saveAnswer.mutate({
-                    questionId: question.id,
-                    payload: {
-                      answer: serialized,
-                      answerParts: parts,
-                      flaggedForReview: flaggedMap[flaggedQuestionNumber] ?? false,
-                    },
-                  });
-                }}
-                imageData={question.imageData}
-              />
-            ) : null}
+        headerClass={examLayoutTheme.headerClass}
+        headerSlot={
+          <StudentManExamHeader
+            brandName={examLayoutTheme.brandTitle}
+            remainingSeconds={displayRemaining ?? 0}
+            currentQuestion={flaggedQuestionNumber}
+            totalQuestions={totalQuestions}
+          />
+        }
+        contentSlot={
+          <>
+            <Card
+              className={cn(
+                'w-full p-3 sm:p-6 md:p-8 flex flex-col exam-question-card relative z-10 transition-colors',
+                examLayoutTheme.isElementary
+                  ? 'rounded-3xl border-2 border-amber-200/90 bg-white/95 dark:bg-gray-800/95 shadow-[0_4px_0_#cbd5e1]'
+                  : 'rounded-2xl border border-gray-200 bg-white dark:bg-gray-800 shadow-sm',
+              )}
+            >
+              {questionLoading ? (
+                <StudentManQuestionPanel
+                  questionNumber={flaggedQuestionNumber}
+                  questionText=""
+                  questionType="MCQ"
+                  options={[]}
+                  selectedAnswer=""
+                  isLoading
+                  onAnswerChange={() => {}}
+                />
+              ) : question ? (
+                <StudentManQuestionPanel
+                  questionNumber={flaggedQuestionNumber}
+                  subject={examLayoutTheme.subject}
+                  gradeLevel={
+                    gradeLevelTag ||
+                    (examLayoutTheme.gradeNumber
+                      ? `Grade ${examLayoutTheme.gradeNumber}`
+                      : undefined)
+                  }
+                  questionText={question.content}
+                  questionStem={question.stem}
+                  questionType={question.type}
+                  options={mappedOptions}
+                  questionParts={question.questionParts}
+                  selectedAnswer={answerMap[flaggedQuestionNumber] || ''}
+                  selectedAnswerParts={answerPartsMap[flaggedQuestionNumber] ?? []}
+                  isFlagged={flaggedMap[flaggedQuestionNumber] ?? false}
+                  onFlag={() => {
+                    const next = !flaggedMap[flaggedQuestionNumber];
+                    setFlaggedMap((m) => ({ ...m, [flaggedQuestionNumber]: next }));
+                    saveAnswer.mutate({
+                      questionId: question.id,
+                      payload: {
+                        answer: answerMap[flaggedQuestionNumber] || '',
+                        answerParts: answerPartsMap[flaggedQuestionNumber] ?? [],
+                        flaggedForReview: next,
+                      },
+                    });
+                  }}
+                  onAnswerChange={(answer: string) => {
+                    setAnswerMap((m) => ({ ...m, [flaggedQuestionNumber]: answer }));
+                    setAnswerPartsMap((m) => ({ ...m, [flaggedQuestionNumber]: [] }));
+                    setAnsweredMap((m) => ({
+                      ...m,
+                      [flaggedQuestionNumber]: answer.trim().length > 0,
+                    }));
+                    saveAnswer.mutate({
+                      questionId: question.id,
+                      payload: {
+                        answer,
+                        answerParts: [],
+                        flaggedForReview: flaggedMap[flaggedQuestionNumber] ?? false,
+                      },
+                    });
+                  }}
+                  onAnswerPartsChange={(parts: AnswerPart[]) => {
+                    const promptsByKey = Object.fromEntries(
+                      (question.questionParts ?? []).map((part) => [part.key, part.prompt]),
+                    );
+                    const serialized = serializeAnswerParts(parts, promptsByKey);
+                    setAnswerPartsMap((m) => ({ ...m, [flaggedQuestionNumber]: parts }));
+                    setAnswerMap((m) => ({ ...m, [flaggedQuestionNumber]: serialized }));
+                    setAnsweredMap((m) => ({
+                      ...m,
+                      [flaggedQuestionNumber]: hasAnswerPartsContent(parts, promptsByKey),
+                    }));
+                    saveAnswer.mutate({
+                      questionId: question.id,
+                      payload: {
+                        answer: serialized,
+                        answerParts: parts,
+                        flaggedForReview: flaggedMap[flaggedQuestionNumber] ?? false,
+                      },
+                    });
+                  }}
+                  imageData={question.imageData}
+                />
+              ) : null}
 
-            <Divider className="my-6" />
+              <Divider className="my-6" />
 
-            <StudentManExamNavigationBar
-              canGoPrev={inReviewFlagged ? flaggedReviewIndex > 0 : flaggedQuestionNumber > 1}
-              canGoNext={
-                inReviewFlagged
-                  ? flaggedReviewIndex < flaggedNumbers.length - 1
-                  : flaggedQuestionNumber < totalQuestions
-              }
-              isLastQuestion={
-                inReviewFlagged
-                  ? flaggedReviewIndex === flaggedNumbers.length - 1
-                  : flaggedQuestionNumber === totalQuestions
-              }
-              flaggedCount={flaggedNumbers.length}
-              onPrevious={() => {
-                if (inReviewFlagged) {
-                  setFlaggedReviewIndex((i) => Math.max(0, i - 1));
-                } else {
-                  setCurrentQuestion((q) => Math.max(1, q - 1));
+              <StudentManExamNavigationBar
+                canGoPrev={inReviewFlagged ? flaggedReviewIndex > 0 : flaggedQuestionNumber > 1}
+                canGoNext={
+                  inReviewFlagged
+                    ? flaggedReviewIndex < flaggedNumbers.length - 1
+                    : flaggedQuestionNumber < totalQuestions
                 }
-              }}
-              onNext={() => {
-                if (inReviewFlagged) {
-                  setFlaggedReviewIndex((i) => Math.min(flaggedNumbers.length - 1, i + 1));
-                } else {
-                  setCurrentQuestion((q) => Math.min(totalQuestions, q + 1));
+                isLastQuestion={
+                  inReviewFlagged
+                    ? flaggedReviewIndex === flaggedNumbers.length - 1
+                    : flaggedQuestionNumber === totalQuestions
                 }
-              }}
-              onSubmit={() => setShowSubmitModal(true)}
-              onReviewFlagged={
-                !inReviewFlagged && flaggedNumbers.length > 0
-                  ? () => {
-                      setReviewFlaggedMode(true);
-                      setFlaggedReviewIndex(0);
-                    }
-                  : undefined
-              }
-            />
-          </Card>
-        </>
-      }
-      sidebarSlot={
-        <>
+                flaggedCount={flaggedNumbers.length}
+                onPrevious={() => {
+                  if (inReviewFlagged) {
+                    setFlaggedReviewIndex((i) => Math.max(0, i - 1));
+                  } else {
+                    setCurrentQuestion((q) => Math.max(1, q - 1));
+                  }
+                }}
+                onNext={() => {
+                  if (inReviewFlagged) {
+                    setFlaggedReviewIndex((i) => Math.min(flaggedNumbers.length - 1, i + 1));
+                  } else {
+                    setCurrentQuestion((q) => Math.min(totalQuestions, q + 1));
+                  }
+                }}
+                onSubmit={() => setShowSubmitModal(true)}
+                onReviewFlagged={
+                  !inReviewFlagged && flaggedNumbers.length > 0
+                    ? () => {
+                        setReviewFlaggedMode(true);
+                        setFlaggedReviewIndex(0);
+                      }
+                    : undefined
+                }
+              />
+            </Card>
+          </>
+        }
+        sidebarSlot={
+          <>
             {examLayoutTheme.isElementary && totalQuestions > 0 && (
               <ExamIntegrityStudentQuestTrail
                 totalQuestions={totalQuestions}
@@ -339,24 +341,24 @@ const ExamPage: React.FC = () => {
                 }
               }}
             />
-        </>
-      }
-    />
-    <StudentManSubmitModal
-      open={showSubmitModal}
-      answeredCount={answeredCount}
-      totalCount={totalQuestions}
-      onBack={() => setShowSubmitModal(false)}
-      onFinalSubmit={() => {
-        submitExam.mutate(undefined, {
-          onSuccess: () => toast.success('Exam submitted successfully.'),
-          onError: (e: Error) => toast.error(e.message || 'Failed to submit exam.'),
-        });
-        setShowSubmitModal(false);
-      }}
-    />
-  </>
-);
+          </>
+        }
+      />
+      <StudentManSubmitModal
+        open={showSubmitModal}
+        answeredCount={answeredCount}
+        totalCount={totalQuestions}
+        onBack={() => setShowSubmitModal(false)}
+        onFinalSubmit={() => {
+          submitExam.mutate(undefined, {
+            onSuccess: () => toast.success('Exam submitted successfully.'),
+            onError: (e: Error) => toast.error(e.message || 'Failed to submit exam.'),
+          });
+          setShowSubmitModal(false);
+        }}
+      />
+    </>
+  );
 };
 
 export default ExamPage;

@@ -7,7 +7,7 @@ export const proctorService = {
       .post(
         `/api/sessions/${sessionId}/proctor/events`,
         { eventType, studentId },
-        { params: { eventType, studentId } }
+        { params: { eventType, studentId } },
       )
       .then(() => {}),
 };

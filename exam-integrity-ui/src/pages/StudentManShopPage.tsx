@@ -41,21 +41,27 @@ const StudentManShopPage: React.FC = () => {
 
   const eggPrice = getSettingNumber('egg_shop_price_stars', 250);
   const hatchDurationHours = getSettingNumber('egg_hatch_duration_hours', 8);
-  const dropRates = useMemo(() => ({
-    Common: getSettingNumber('egg_drop_rate_common', 50),
-    Rare: getSettingNumber('egg_drop_rate_rare', 28),
-    Epic: getSettingNumber('egg_drop_rate_epic', 14),
-    Legendary: getSettingNumber('egg_drop_rate_legendary', 6),
-    Mythic: getSettingNumber('egg_drop_rate_mythic', 2),
-  }), [getSettingNumber]);
-
-  const shopItems: EggShopItem[] = useMemo(() => [
-    createMysteryEggItem({
-      price: eggPrice,
-      hatchDurationHours,
-      dropRates,
+  const dropRates = useMemo(
+    () => ({
+      Common: getSettingNumber('egg_drop_rate_common', 50),
+      Rare: getSettingNumber('egg_drop_rate_rare', 28),
+      Epic: getSettingNumber('egg_drop_rate_epic', 14),
+      Legendary: getSettingNumber('egg_drop_rate_legendary', 6),
+      Mythic: getSettingNumber('egg_drop_rate_mythic', 2),
     }),
-  ], [eggPrice, hatchDurationHours, dropRates]);
+    [getSettingNumber],
+  );
+
+  const shopItems: EggShopItem[] = useMemo(
+    () => [
+      createMysteryEggItem({
+        price: eggPrice,
+        hatchDurationHours,
+        dropRates,
+      }),
+    ],
+    [eggPrice, hatchDurationHours, dropRates],
+  );
 
   const handleLogout = () => {
     logout();

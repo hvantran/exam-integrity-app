@@ -189,7 +189,7 @@ const StudentManCollectionPage: React.FC = () => {
       .then((updatedEgg) => {
         if (updatedEgg && updatedEgg.id) {
           setIncubatingEggs((prev) =>
-            prev.map((e) => (e.id === eggId ? { ...e, ...updatedEgg } : e))
+            prev.map((e) => (e.id === eggId ? { ...e, ...updatedEgg } : e)),
           );
         }
         queryClient?.invalidateQueries({ queryKey: ['user-profile', 'me'] });
@@ -204,13 +204,13 @@ const StudentManCollectionPage: React.FC = () => {
       prev.map((p) => ({
         ...p,
         isEquipped: p.id === petId,
-      }))
+      })),
     );
     setIncubatingEggs((prev) =>
       prev.map((e) => ({
         ...e,
         isEquipped: false,
-      }))
+      })),
     );
 
     try {
@@ -218,8 +218,10 @@ const StudentManCollectionPage: React.FC = () => {
       if (updatedPet && updatedPet.id) {
         setPets((prev) =>
           prev.map((p) =>
-            p.id === updatedPet.id ? { ...p, ...updatedPet, isEquipped: true } : { ...p, isEquipped: false }
-          )
+            p.id === updatedPet.id
+              ? { ...p, ...updatedPet, isEquipped: true }
+              : { ...p, isEquipped: false },
+          ),
         );
       }
       queryClient?.invalidateQueries({ queryKey: ['hatchery', 'pets'] });
@@ -235,13 +237,13 @@ const StudentManCollectionPage: React.FC = () => {
       prev.map((e) => ({
         ...e,
         isEquipped: e.id === eggId,
-      }))
+      })),
     );
     setPets((prev) =>
       prev.map((p) => ({
         ...p,
         isEquipped: false,
-      }))
+      })),
     );
 
     try {
@@ -249,8 +251,10 @@ const StudentManCollectionPage: React.FC = () => {
       if (updatedEgg && updatedEgg.id) {
         setIncubatingEggs((prev) =>
           prev.map((e) =>
-            e.id === updatedEgg.id ? { ...e, ...updatedEgg, isEquipped: true } : { ...e, isEquipped: false }
-          )
+            e.id === updatedEgg.id
+              ? { ...e, ...updatedEgg, isEquipped: true }
+              : { ...e, isEquipped: false },
+          ),
         );
       }
       queryClient?.invalidateQueries({ queryKey: ['hatchery', 'pets'] });

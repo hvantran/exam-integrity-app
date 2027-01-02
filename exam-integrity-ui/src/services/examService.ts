@@ -13,9 +13,7 @@ export const examService = {
       .post<SyncExamQuestionsSummaryDTO>(`/api/exams/${examId}/sync-questions`)
       .then((r) => r.data),
   listAllExams: (): Promise<ExamDTO[]> =>
-    apiClient
-      .get<ExamDTO[]>('/api/exams/all')
-      .then((r) => (Array.isArray(r.data) ? r.data : [])),
+    apiClient.get<ExamDTO[]>('/api/exams/all').then((r) => (Array.isArray(r.data) ? r.data : [])),
   listExams: (tags?: string[]): Promise<ExamDTO[]> => {
     const params = tags?.length
       ? { params: new URLSearchParams(tags.map((t) => ['tags', t])) }
@@ -51,7 +49,5 @@ export const examService = {
   deleteExam: (examId: string): Promise<void> =>
     apiClient.delete(`/api/exams/${examId}`).then(() => undefined),
   listTags: (): Promise<string[]> =>
-    apiClient
-      .get<string[]>('/api/exams/tags')
-      .then((r) => (Array.isArray(r.data) ? r.data : [])),
+    apiClient.get<string[]>('/api/exams/tags').then((r) => (Array.isArray(r.data) ? r.data : [])),
 };

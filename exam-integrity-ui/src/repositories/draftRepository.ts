@@ -3,7 +3,11 @@ import type { DraftQuestionDTO } from '../types/exam.types';
 import { getScopedItem, setScopedItem, removeScopedItem } from '../utils/storage';
 
 export const draftRepository = {
-  saveDraftCache: (draftId: string, questions: DraftQuestionDTO[], userId?: string | null): void => {
+  saveDraftCache: (
+    draftId: string,
+    questions: DraftQuestionDTO[],
+    userId?: string | null,
+  ): void => {
     try {
       setScopedItem(`draft_${draftId}`, JSON.stringify(questions), userId);
     } catch {

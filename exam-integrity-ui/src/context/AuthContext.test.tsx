@@ -53,9 +53,7 @@ describe('AuthContext logout', () => {
     });
 
     expect(result.current.isLoggingOut).toBe(true);
-    expect(window.location.href).toBe(
-      '/logout?redirect_uri=http%3A%2F%2Flocalhost%3A6090',
-    );
+    expect(window.location.href).toBe('/logout?redirect_uri=http%3A%2F%2Flocalhost%3A6090');
   });
 
   it('triggers gateway logout with port 6081 when running locally on dev server port 3000', async () => {
@@ -153,9 +151,7 @@ describe('AuthContext logout', () => {
     });
 
     expect(result.current.isLoggingOut).toBe(true);
-    expect(window.location.href).toBe(
-      '/logout?redirect_uri=http%3A%2F%2F192.168.1.6%3A6090',
-    );
+    expect(window.location.href).toBe('/logout?redirect_uri=http%3A%2F%2F192.168.1.6%3A6090');
   });
 
   it('scopes overrideGrade in localStorage by active user', async () => {
@@ -186,9 +182,7 @@ describe('AuthContext logout', () => {
 
     expect(result.current.overrideGrade).toBe(5);
     expect(result.current.effectiveGrade).toBe(5);
-    expect(
-      localStorage.getItem('exam_integrity_teacher_jane_override_grade')
-    ).toBe('5');
+    expect(localStorage.getItem('exam_integrity_teacher_jane_override_grade')).toBe('5');
     // Unpartitioned key must not be populated
     expect(localStorage.getItem('exam_integrity_override_grade')).toBeNull();
 
@@ -197,9 +191,6 @@ describe('AuthContext logout', () => {
     });
 
     expect(result.current.overrideGrade).toBeNull();
-    expect(
-      localStorage.getItem('exam_integrity_teacher_jane_override_grade')
-    ).toBeNull();
+    expect(localStorage.getItem('exam_integrity_teacher_jane_override_grade')).toBeNull();
   });
 });
-

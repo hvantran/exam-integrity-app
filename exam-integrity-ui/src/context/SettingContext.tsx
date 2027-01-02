@@ -86,4 +86,3 @@ export const useSettings = (): SettingContextValue => {
   }
   return ctx;
 };
-

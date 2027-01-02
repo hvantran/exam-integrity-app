@@ -45,16 +45,20 @@ const TeacherManScoringPage: React.FC = () => {
     }
   }, [queue, selectedSessionId]);
 
-  const visibleQueue = selectedSessionId &&
+  const visibleQueue =
+    selectedSessionId &&
     !queue.some((item) => item.sessionId === selectedSessionId) &&
     selectedSummary.current?.sessionId === selectedSessionId
-    ? [{
-        ...selectedSummary.current,
-        pendingEssayCount: 0,
-        totalEarned: dashboard?.totalEarned ?? selectedSummary.current.totalEarned,
-        totalMax: dashboard?.totalMax ?? selectedSummary.current.totalMax,
-      }, ...queue]
-    : queue;
+      ? [
+          {
+            ...selectedSummary.current,
+            pendingEssayCount: 0,
+            totalEarned: dashboard?.totalEarned ?? selectedSummary.current.totalEarned,
+            totalMax: dashboard?.totalMax ?? selectedSummary.current.totalMax,
+          },
+          ...queue,
+        ]
+      : queue;
 
   const handleLogout = () => {
     logout();

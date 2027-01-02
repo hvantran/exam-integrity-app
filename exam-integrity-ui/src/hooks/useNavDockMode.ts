@@ -9,13 +9,11 @@ export const TEACHER_NAV_DOCK_STORAGE_KEY = 'exam_integrity_teacher_nav_mode';
 export const useNavDockMode = (
   defaultMode: ExamIntegrityNavDockMode = 'pinned',
   storageKey: string = NAV_DOCK_STORAGE_KEY,
-  explicitUserId?: string | null
+  explicitUserId?: string | null,
 ) => {
   const auth = useContext(AuthContext);
   const effectiveUserId =
-    explicitUserId !== undefined
-      ? explicitUserId
-      : auth?.user?.username ?? null;
+    explicitUserId !== undefined ? explicitUserId : (auth?.user?.username ?? null);
 
   const [dockMode, setDockModeState] = useState<ExamIntegrityNavDockMode>(() => {
     try {
@@ -47,7 +45,7 @@ export const useNavDockMode = (
         // Ignore localStorage errors
       }
     },
-    [storageKey, effectiveUserId]
+    [storageKey, effectiveUserId],
   );
 
   return [dockMode, setDockMode] as const;
