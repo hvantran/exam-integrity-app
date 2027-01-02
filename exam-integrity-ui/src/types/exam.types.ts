@@ -17,6 +17,14 @@ export interface AnswerPart {
   answer: string;
 }
 
+export interface PictureDrawing {
+  strokes: {
+    color: string;
+    width: number;
+    points: { x: number; y: number }[];
+  }[];
+}
+
 export interface RubricDTO {
   keywords?: string[];
   expectedSteps?: string[];
@@ -37,6 +45,8 @@ export interface QuestionSummaryDTO {
   questionParts?: QuestionPart[];
   truncated: boolean;
   imageData?: string;
+  coloringEnabled?: boolean;
+  savedAnswer?: AnswerPayload | null;
 }
 
 export interface DraftQuestionDTO {
@@ -149,6 +159,7 @@ export interface AnswerPayload {
   answer: string;
   flaggedForReview: boolean;
   answerParts?: AnswerPart[];
+  pictureDrawing?: PictureDrawing | null;
 }
 
 export type ScoreStatus =
@@ -172,6 +183,8 @@ export interface ScoreDTO {
   correctAnswer?: string;
   explanation?: string;
   scoreBreakdownJson?: string;
+  questionImageData?: string | null;
+  pictureDrawing?: PictureDrawing | null;
 }
 
 export interface SessionResultSummaryDTO {

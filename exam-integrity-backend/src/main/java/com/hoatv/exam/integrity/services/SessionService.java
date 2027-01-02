@@ -13,6 +13,11 @@ import com.hoatv.exam.integrity.repositories.ExamRepository;
 import com.hoatv.exam.integrity.repositories.SessionRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
+import org.springframework.data.mongodb.core.MongoOperations;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -44,15 +49,18 @@ public class SessionService {
     private final ExamRepository examRepository;
     private final StringRedisTemplate redisTemplate;
     private final SessionReviewService sessionReviewService;
+    private final MongoOperations mongoOperations;
 
     public SessionService(SessionRepository sessionRepository,
                           ExamRepository examRepository,
                           StringRedisTemplate redisTemplate,
-                          SessionReviewService sessionReviewService) {
+                          SessionReviewService sessionReviewService,
+                          MongoOperations mongoOperations) {
         this.sessionRepository = sessionRepository;
         this.examRepository    = examRepository;
         this.redisTemplate     = redisTemplate;
         this.sessionReviewService = sessionReviewService;
+        this.mongoOperations = mongoOperations;
     }
 
     // BE-11: createSession
@@ -145,8 +153,11 @@ public class SessionService {
         if (session.getStatus() != ExamSession.SessionStatus.ACTIVE) {
             throw new InvalidArgumentException("Session is not ACTIVE");
         }
-        PictureDrawing pictureDrawing = Optional.ofNullable(session.getAnswers().get(questionId))
-            .map(ExamSession.AnswerRecord::getPictureDrawing).orElse(null);
+        if (questionId == null || questionId.isBlank()
+                || questionId.contains(".") || questionId.startsWith("$")) {
+            throw new InvalidArgumentException("Invalid question id");
+        }
+        PictureDrawing pictureDrawing = null;
         if (drawing != null) {
             Exam exam = examRepository.findById(session.getExamId())
                 .orElseThrow(() -> new EntityNotFoundException("Exam not found"));
@@ -162,14 +173,20 @@ public class SessionService {
             }
             pictureDrawing = PictureDrawingMapper.toDomain(drawing);
         }
-        ExamSession.AnswerRecord answerRecord = new ExamSession.AnswerRecord();
-        answerRecord.setAnswer(normalizeAnswer(answer, answerParts));
-        answerRecord.setAnswerParts(toAnswerPartRecords(answerParts));
-        answerRecord.setFlaggedForReview(flaggedForReview);
-        answerRecord.setPictureDrawing(pictureDrawing);
-        answerRecord.setSavedAt(Instant.now());
-        session.getAnswers().put(questionId, answerRecord);
-        sessionRepository.save(session);
+        String path = "answers." + questionId;
+        Update update = new Update()
+            .set(path + ".answer", normalizeAnswer(answer, answerParts))
+            .set(path + ".answerParts", toAnswerPartRecords(answerParts))
+            .set(path + ".flaggedForReview", flaggedForReview)
+            .set(path + ".savedAt", Instant.now());
+        if (drawing != null) {
+            update.set(path + ".pictureDrawing", pictureDrawing);
+        }
+        Query activeSession = Query.query(Criteria.where("_id").is(sessionId)
+            .and("status").is(ExamSession.SessionStatus.ACTIVE));
+        if (mongoOperations.updateFirst(activeSession, update, ExamSession.class).getMatchedCount() == 0) {
+            throw new InvalidArgumentException("Session is not ACTIVE");
+        }
     }
 
     // BE-16: submitExam
@@ -181,10 +198,18 @@ public class SessionService {
             redisTemplate.opsForSet().remove(ACTIVE_SESSIONS_KEY, sessionId);
             throw new DuplicateResourceException("Already submitted");
         }
-        session.setStatus(forceSubmit ? ExamSession.SessionStatus.FORCE_SUBMITTED
-                                      : ExamSession.SessionStatus.SUBMITTED);
-        session.setSubmittedAt(Instant.now());
-        sessionRepository.save(session);
+        Query unsubmittedSession = Query.query(Criteria.where("_id").is(sessionId)
+            .and("status").nin(ExamSession.SessionStatus.SUBMITTED, ExamSession.SessionStatus.FORCE_SUBMITTED));
+        Update submit = new Update()
+            .set("status", forceSubmit ? ExamSession.SessionStatus.FORCE_SUBMITTED
+                                       : ExamSession.SessionStatus.SUBMITTED)
+            .set("submittedAt", Instant.now());
+        session = mongoOperations.findAndModify(unsubmittedSession, submit,
+            FindAndModifyOptions.options().returnNew(true), ExamSession.class);
+        if (session == null) {
+            redisTemplate.opsForSet().remove(ACTIVE_SESSIONS_KEY, sessionId);
+            throw new DuplicateResourceException("Already submitted");
+        }
 
         redisTemplate.delete(TIMER_KEY_PREFIX + sessionId);
         redisTemplate.opsForSet().remove(ACTIVE_SESSIONS_KEY, sessionId);

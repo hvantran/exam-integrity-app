@@ -3,8 +3,13 @@ package com.hoatv.exam.integrity.services;
 import com.hoatv.exam.integrity.domain.ExamSession;
 import com.hoatv.exam.integrity.events.ProctorAlertEvent;
 import com.hoatv.exam.integrity.repositories.SessionRepository;
+import com.hoatv.fwk.common.exceptions.AppException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.mongodb.core.MongoOperations;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Service;
 
@@ -28,24 +33,40 @@ public class ProctorScoringService {
     );
 
     private final SessionRepository sessionRepository;
+    private final MongoOperations mongoOperations;
 
-    public ProctorScoringService(SessionRepository sessionRepository) {
+    public ProctorScoringService(SessionRepository sessionRepository, MongoOperations mongoOperations) {
         this.sessionRepository = sessionRepository;
+        this.mongoOperations = mongoOperations;
     }
 
     @KafkaListener(topics = "proctor.alert", groupId = "proctor-scoring")
     public void handleProctorAlert(ProctorAlertEvent event) {
-        sessionRepository.findById(event.sessionId()).ifPresent(session -> {
+        for (int attempt = 0; attempt < 10; attempt++) {
+            ExamSession session = sessionRepository.findById(event.sessionId()).orElse(null);
+            if (session == null) {
+                return;
+            }
             int delta = RISK_WEIGHTS.getOrDefault(event.eventType(), event.riskDelta());
             int newRisk = Math.min(100, session.getRiskScore() + delta);
-            session.setRiskScore(newRisk);
-
-            if (newRisk >= FLAG_THRESHOLD
-                    && session.getStatus() == ExamSession.SessionStatus.ACTIVE) {
-                session.setStatus(ExamSession.SessionStatus.FLAGGED);
-                logger.warn("Session {} flagged — riskScore={}", event.sessionId(), newRisk);
+            boolean shouldFlag = newRisk >= FLAG_THRESHOLD
+                    && session.getStatus() == ExamSession.SessionStatus.ACTIVE;
+            Criteria risk = session.getRiskScore() == 0
+                ? Criteria.where("riskScore").in(0, null)
+                : Criteria.where("riskScore").is(session.getRiskScore());
+            Query unchanged = Query.query(Criteria.where("_id").is(event.sessionId())
+                .and("status").is(session.getStatus())).addCriteria(risk);
+            Update update = new Update().set("riskScore", newRisk);
+            if (shouldFlag) {
+                update.set("status", ExamSession.SessionStatus.FLAGGED);
             }
-            sessionRepository.save(session);
-        });
+            if (mongoOperations.updateFirst(unchanged, update, ExamSession.class).getMatchedCount() != 0) {
+                if (shouldFlag) {
+                    logger.warn("Session {} flagged — riskScore={}", event.sessionId(), newRisk);
+                }
+                return;
+            }
+        }
+        throw new AppException("Could not update proctor score after concurrent changes");
     }
 }

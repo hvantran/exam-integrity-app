@@ -15,6 +15,10 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.mongodb.core.MongoOperations;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
+import com.mongodb.client.result.UpdateResult;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -27,8 +31,9 @@ class SessionDrawingTest {
     private final SessionRepository sessions = mock(SessionRepository.class);
     private final ExamRepository exams = mock(ExamRepository.class);
     private final SessionReviewService review = mock(SessionReviewService.class);
+    private final MongoOperations mongo = mock(MongoOperations.class);
     private final SessionService service = new SessionService(
-            sessions, exams, mock(StringRedisTemplate.class), review);
+            sessions, exams, mock(StringRedisTemplate.class), review, mongo);
     private final SessionController controller = new SessionController(service, review);
     private final ExamSession session = new ExamSession();
     private final Question question = new Question();
@@ -48,6 +53,21 @@ class SessionDrawingTest {
         exam.setQuestions(List.of(question));
         when(sessions.findById("session")).thenReturn(Optional.of(session));
         when(exams.findById("exam")).thenReturn(Optional.of(exam));
+        org.mockito.Mockito.lenient().when(mongo.updateFirst(
+                org.mockito.ArgumentMatchers.any(Query.class),
+                org.mockito.ArgumentMatchers.any(Update.class),
+                org.mockito.ArgumentMatchers.eq(ExamSession.class))).thenAnswer(invocation -> {
+            var changes = (org.bson.Document) ((Update) invocation.getArgument(1))
+                    .getUpdateObject().get("$set");
+            var saved = session.getAnswers().computeIfAbsent("question", key -> new ExamSession.AnswerRecord());
+            saved.setAnswer((String) changes.get("answers.question.answer"));
+            saved.setFlaggedForReview((boolean) changes.get("answers.question.flaggedForReview"));
+            if (changes.containsKey("answers.question.pictureDrawing")) {
+                saved.setPictureDrawing((com.hoatv.exam.integrity.domain.PictureDrawing)
+                        changes.get("answers.question.pictureDrawing"));
+            }
+            return UpdateResult.acknowledged(1, 1L, null);
+        });
     }
 
     @Test
